@@ -27,7 +27,7 @@ import { THEME_CSS_KEY, THEME_STYLE_ID } from './themeBoot';
 const cssVar = (token: string) => system.token.var(`colors.${token}`).replace(/^var\(|\)$/g, '');
 
 const CORNERS = {
-	square: { table: '0px', container: '3px', modal: '4px', menu: '3px', menuInner: '2px', button: '3px', input: '2px', l1: '2px', l2: '3px', l3: '4px' },
+	square: { table: '0px', container: '3px', modal: '0px', menu: '3px', menuInner: '2px', button: '3px', input: '2px', l1: '2px', l2: '3px', l3: '4px' },
 	soft: { container: '10px', modal: '12px', menu: '10px', menuInner: '6px', button: '7px', input: '7px', l1: '4px', l2: '6px', l3: '8px' },
 	round: { container: '20px', modal: '24px', menu: '18px', menuInner: '12px', button: '9999px', input: '14px', l1: '6px', l2: '10px', l3: '14px' },
 };
@@ -77,6 +77,20 @@ const lookCss = (theme: Theme) => {
 			`--chakra-radii-l1:${c.l1}`,
 			`--chakra-radii-l2:${c.l2}`,
 			`--chakra-radii-l3:${c.l3}`,
+		);
+	}
+	if (look.corners === 'square') {
+		// Square dialogs: no corner anywhere on the shell. The header is a ruled,
+		// filled bar in the heading face (as a table header is), and the close
+		// button and icon tile lose their round corners. Chakra writes these as
+		// unlayered style props, so !important.
+		const dlg = '[data-scope="dialog"]';
+		const part = (p: string) => `${dlg}[data-part="${p}"]`;
+		rules.push(
+			`${part('content')},${part('content')} ${part('header')},${part('content')} ${part('footer')}{border-radius:0!important}`,
+			`${part('close-trigger')},${part('content')} .modal-icon-tile{border-radius:0!important}`,
+			`${part('content')} ${part('header')}{background:var(--chakra-colors-bg-muted)!important;border-bottom:1px solid var(--chakra-colors-border)!important}`,
+			`${part('title')}{font-family:var(--chakra-fonts-heading)!important;font-weight:${look.headings?.weight || '700'}!important;letter-spacing:0!important;font-size:15px!important}`,
 		);
 	}
 	const t = look.table;

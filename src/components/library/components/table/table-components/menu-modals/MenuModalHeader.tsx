@@ -88,6 +88,7 @@ const MenuModalHeader: FC<MenuModalHeaderProps> = ({ children, description, icon
 						h='36px'
 						align='center'
 						justify='center'
+						className='modal-icon-tile'
 						borderRadius='lg'
 						borderWidth='1px'
 						borderColor='border'

@@ -95,7 +95,7 @@ const useSidebarNav = () => {
 	const { selected } = useAppSelector((state: any) => state.route);
 
 	// The tenant panel shows the organization it's working in.
-	const title = self?.organization?.name || self?.shop?.name || process.env.NEXT_PUBLIC_STORE_NAME || 'Admin';
+	const title = self?.organization?.name || self?.shop?.name || process.env.NEXT_PUBLIC_STORE_NAME || 'MINT';
 
 	const isLoading = isFetching || !Array.isArray(sidebarData);
 	const source: NavItem[] = useMemo(
