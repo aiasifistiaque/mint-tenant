@@ -91,6 +91,8 @@ const CARDS_FOR: Record<ProjectType, CardKey[]> = {
 	website: ['site-setup', 'site-pages', 'model', 'records', 'dashboard', 'team', 'ai', 'guides'],
 	// A store's own setup is its wizard (docs/ecommerce); after it, what any app does next.
 	ecommerce: ['records', 'team', 'dashboard', 'model', 'ai', 'guides'],
+	// Accounting projects run in their own app (mint-accounting); here, the basics any app needs.
+	accounting: ['records', 'team', 'dashboard', 'model', 'ai', 'guides'],
 };
 
 const useTicks = (projectId?: string) => {
