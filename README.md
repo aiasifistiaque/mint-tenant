@@ -33,7 +33,7 @@ see `next.config.mjs`).
 | `NEXT_PUBLIC_BACKEND` | `https://<api>/tenant/api` |
 | `NEXT_PUBLIC_URL` | this panel's own address |
 | `NEXT_PUBLIC_SIDEBAR_TYPE` | `server` |
-| `NEXT_PUBLIC_DOCS_URL` | `https://docs.mintapp.shop` (default) |
+| `NEXT_PUBLIC_DOCS_URL` | `https://docs.mintapp.dev` (default) |
 | `NEXT_PUBLIC_SITES_URL` | the site renderer, for website previews |
 
 ## Addresses
@@ -43,7 +43,7 @@ see `next.config.mjs`).
 - `/<project>/<page>` — inside a project (`src/proxy.ts` rewrites onto the app's pages):
   `/acme-store` → `/dashboard`, `/acme-store/clients` → `/t/clients`,
   `/acme-store/clients/<id>` → `/view/clients/<id>`. Build links with `projectHref()` / `pagePath()`.
-- User guides live on docs.mintapp.shop (`mint-docs`); `/docs/*` links go there through `docsPath()`.
+- User guides live on docs.mintapp.dev (`mint-docs`); `/docs/*` links go there through `docsPath()`.
 
 ## Look
 

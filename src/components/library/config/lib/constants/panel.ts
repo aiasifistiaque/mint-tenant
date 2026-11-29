@@ -203,7 +203,7 @@ export const addButtonHref = (href: string, route = ''): string => {
 /* ------------------------------------------------------------- guides */
 
 /**
- * The user guides live on their own site (mint-docs, docs.mintapp.shop); the
+ * The user guides live on their own site (mint-docs, docs.mintapp.dev); the
  * app's old /user-docs addresses redirect there (next.config.mjs). /docs
  * belongs to the super-admin panel (its guides and the component library).
  * Screens shared by both panels link to a /docs guide — in the tenant panel
@@ -211,7 +211,7 @@ export const addButtonHref = (href: string, route = ''): string => {
  * the section anchor (the user guides use the same ids). In the super-admin
  * panel it changes nothing.
  */
-export const DOCS_URL = (process.env.NEXT_PUBLIC_DOCS_URL || 'https://docs.mintapp.shop').replace(/\/+$/, '');
+export const DOCS_URL = (process.env.NEXT_PUBLIC_DOCS_URL || 'https://docs.mintapp.dev').replace(/\/+$/, '');
 
 const userDocsFor = (guide: string, anchor: string): [string, string] => {
 	switch (guide) {

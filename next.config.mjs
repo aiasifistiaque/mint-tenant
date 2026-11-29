@@ -11,7 +11,7 @@ const APP_PAGES = readdirSync(fileURLToPath(new URL('./src/app', import.meta.url
 // The user guides moved to their own site (mint-docs). Same paths without the
 // /user-docs prefix and the same #anchors, so every old link and bookmark lands
 // on the same section (the browser keeps the #anchor across a redirect).
-const DOCS_URL = (process.env.NEXT_PUBLIC_DOCS_URL || 'https://docs.mintapp.shop').replace(/\/+$/, '');
+const DOCS_URL = (process.env.NEXT_PUBLIC_DOCS_URL || 'https://docs.mintapp.dev').replace(/\/+$/, '');
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {

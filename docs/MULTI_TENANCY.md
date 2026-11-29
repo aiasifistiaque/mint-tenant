@@ -8,7 +8,7 @@ the super-admin panel (`mint-admin`), which served both panels from one app; the
 shared components still branch on `IS_TENANT_PANEL`, which is always `true` here.
 A change to a component both panels have must now be made in both repos.
 
-**Docs:** the user guides live on docs.mintapp.shop (`mint-docs`). Guide links
+**Docs:** the user guides live on docs.mintapp.dev (`mint-docs`). Guide links
 on shared screens go through `docsPath()` (panel.ts); keep section anchors in step.
 
 **Home:** `/` is the public landing page (`src/app/_landing`) and the dashboard is
