@@ -1042,9 +1042,30 @@ export type ChatbotSettings = {
 	sources: ChatbotSource[];
 	updatedAt?: string;
 };
+/** The social bot: the chatbot on the project's Facebook Page and Instagram, through its own Meta app. Never the secrets. */
+export type ChatbotSocial = {
+	webhookUrl: string;
+	verifyToken: string;
+	appId: string;
+	hasAppSecret: boolean;
+	appSecretLast4: string;
+	hasPageToken: boolean;
+	pageTokenLast4: string;
+	pageId: string;
+	pageName: string;
+	messenger: boolean;
+	instagram: boolean;
+	lastEventAt: string | null;
+	lastError: string;
+	lastErrorAt: string | null;
+};
+/** A new secret / token in appSecret / pageToken ('' keeps the saved one). */
+export type ChatbotSocialInput = { appId?: string; appSecret?: string; pageToken?: string; clearPageToken?: boolean; messenger?: boolean; instagram?: boolean };
+
 export type ChatbotView = {
 	locked: boolean;
 	settings: ChatbotSettings | null;
+	social: ChatbotSocial | null;
 	models: { conversations: boolean; messages: boolean; knowledge: boolean };
 	counts: { conversations: number; leads: number; articles: number } | null;
 	choices: { providers: ChatbotProvider[]; models: Record<string, { value: string; label: string }[]> };
@@ -1516,6 +1537,14 @@ export const tenantApi = mainApi.injectEndpoints({
 			query: body => ({ url: 'chatbot', method: 'PUT', body }),
 			invalidatesTags: ['tenant-chatbot', 'tenant-chatbot-knowledge', 'history', '/sidebar/crm/server', 'sidebaritems', 'sidebarcategories'],
 		}),
+		saveChatbotSocial: builder.mutation<{ social: ChatbotSocial; subscribed: { ok: boolean; error?: string } | null }, ChatbotSocialInput>({
+			query: body => ({ url: 'chatbot/meta', method: 'PUT', body }),
+			invalidatesTags: ['tenant-chatbot', 'history'],
+		}),
+		newChatbotVerifyToken: builder.mutation<{ social: ChatbotSocial }, void>({
+			query: () => ({ url: 'chatbot/meta/verify-token', method: 'POST' }),
+			invalidatesTags: ['tenant-chatbot'],
+		}),
 		getChatbotSources: builder.query<{ doc: ChatbotSourceModel[] }, void>({
 			query: () => 'chatbot/sources',
 		}),
@@ -1702,6 +1731,8 @@ export const {
 	useGetChatbotKnowledgeQuery,
 	useUploadChatbotDocumentMutation,
 	useTryChatbotMutation,
+	useSaveChatbotSocialMutation,
+	useNewChatbotVerifyTokenMutation,
 	useTenantRegisterMutation,
 	useGetOrganizationQuery,
 	useUpdateOrganizationMutation,
