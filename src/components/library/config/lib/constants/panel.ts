@@ -42,6 +42,8 @@ export const PROJECT_PAGES = new Set([
 	'pdf-templates', 'project-settings', 'project-people', 'panel-admins', 'panel-users', 'panel-roles', 'reports', 'automations', 'email-accounts', 'components', 'content', 'write',
 	// An e-commerce project's store: setup, settings, POS, orders, returns (backend docs/ecommerce).
 	'store',
+	// The project's AI chatbot (backend docs/chatbot).
+	'chatbot',
 ]);
 
 // Every top-level page folder (next.config.mjs); any other first segment is a project.

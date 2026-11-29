@@ -1021,6 +1021,47 @@ const rangeQuery = (r: AnalyticsRange = {}) => new URLSearchParams(Object.entrie
 
 const ORG = ['tenant-org', 'self'];
 
+
+/* ------------------------------------------------------------ the chatbot (backend docs/chatbot) */
+
+export type ChatbotProvider = 'anthropic' | 'openai' | 'gemini';
+export type ChatbotSource = { route: string; label?: string; fields?: string[]; limit?: number };
+export type ChatbotSettings = {
+	live: boolean;
+	provider: ChatbotProvider;
+	model: string;
+	hasKey: boolean;
+	apiKeyLast4: string;
+	name: string;
+	greeting: string;
+	instructions: string;
+	fallback: string;
+	collectLeads: boolean;
+	pauseHours: number;
+	dailyLimit: number;
+	sources: ChatbotSource[];
+	updatedAt?: string;
+};
+export type ChatbotView = {
+	locked: boolean;
+	settings: ChatbotSettings | null;
+	models: { conversations: boolean; messages: boolean; knowledge: boolean };
+	counts: { conversations: number; leads: number; articles: number } | null;
+	choices: { providers: ChatbotProvider[]; models: Record<string, { value: string; label: string }[]> };
+	routes: { conversations: string; messages: string; knowledge: string };
+};
+/** What the page sends: a new key in `apiKey` ('' keeps the saved one), `clearKey` removes it. */
+export type ChatbotInput = Partial<Omit<ChatbotSettings, 'hasKey' | 'apiKeyLast4' | 'updatedAt'>> & { apiKey?: string; clearKey?: boolean };
+export type ChatbotSourceModel = { route: string; title: string; fields: { key: string; label: string; kind: string }[] };
+export type ChatbotKnowledge = { rules: string; text: string; chars: number; trimmed: boolean; counts: { articles: number; records: number } };
+export type ChatbotTryReply = {
+	reply: string;
+	refused: boolean;
+	leads: { name?: string; email?: string; phone?: string; interest?: string; status?: string }[];
+	ms: number;
+	knowledge: { chars: number; articles: number; records: number; trimmed: boolean };
+};
+
 export const tenantApi = mainApi.injectEndpoints({
 	endpoints: builder => ({
 		/* ---------------------------------------------------------- sign-up */
@@ -1466,6 +1507,29 @@ export const tenantApi = mainApi.injectEndpoints({
 			query: id => ({ url: `mail-accounts/${id}`, method: 'DELETE' }),
 			invalidatesTags: ['tenant-mail-accounts', 'history'],
 		}),
+		/* ------------------------ the project's AI chatbot (backend docs/chatbot) */
+		getChatbot: builder.query<ChatbotView, void>({
+			query: () => 'chatbot',
+			providesTags: ['tenant-chatbot'],
+		}),
+		saveChatbot: builder.mutation<{ settings: ChatbotSettings; models: ChatbotView['models']; built: string[] }, ChatbotInput>({
+			query: body => ({ url: 'chatbot', method: 'PUT', body }),
+			invalidatesTags: ['tenant-chatbot', 'tenant-chatbot-knowledge', 'history', '/sidebar/crm/server', 'sidebaritems', 'sidebarcategories'],
+		}),
+		getChatbotSources: builder.query<{ doc: ChatbotSourceModel[] }, void>({
+			query: () => 'chatbot/sources',
+		}),
+		getChatbotKnowledge: builder.query<ChatbotKnowledge, void>({
+			query: () => 'chatbot/knowledge',
+			providesTags: ['tenant-chatbot-knowledge'],
+		}),
+		uploadChatbotDocument: builder.mutation<{ article: { _id: string; title: string }; chars: number; trimmed: boolean }, FormData>({
+			query: body => ({ url: 'chatbot/documents', method: 'POST', body }),
+			invalidatesTags: ['tenant-chatbot', 'tenant-chatbot-knowledge'],
+		}),
+		tryChatbot: builder.mutation<ChatbotTryReply, { messages: { role: 'user' | 'assistant'; text: string }[]; draft?: ChatbotInput }>({
+			query: body => ({ url: 'chatbot/try', method: 'POST', body }),
+		}),
 		/* ------------------ a store's commerce panel logins (docs/commerce-panel CP-03) */
 		getPanelAdmins: builder.query<{ doc: PanelAdmin[]; totalDocs: number; roles?: { _id: string; name: string }[]; demo?: DemoLogin | null }, void>({
 			query: () => 'panel-admins',
@@ -1632,6 +1696,12 @@ export const tenantApi = mainApi.injectEndpoints({
 });
 
 export const {
+	useGetChatbotQuery,
+	useSaveChatbotMutation,
+	useGetChatbotSourcesQuery,
+	useGetChatbotKnowledgeQuery,
+	useUploadChatbotDocumentMutation,
+	useTryChatbotMutation,
 	useTenantRegisterMutation,
 	useGetOrganizationQuery,
 	useUpdateOrganizationMutation,

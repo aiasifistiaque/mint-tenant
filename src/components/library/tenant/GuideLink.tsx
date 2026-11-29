@@ -11,6 +11,11 @@ import { ExternalLink } from 'lucide-react';
  * guide and here together.
  */
 const GUIDE_OF: Record<string, string> = {
+	// The AI chatbot (backend docs/chatbot CB-02)
+	chatbot: 'chatbot',
+	'chatbot-knowledge': 'chatbot',
+	'chatbot-try': 'chatbot',
+	'chatbot-install': 'chatbot',
 	organizations: 'organization',
 	members: 'organization',
 	invitations: 'organization',
