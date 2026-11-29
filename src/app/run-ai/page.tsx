@@ -1,29 +1,71 @@
 'use client';
 
-import { FC, FormEvent, useEffect, useRef, useState } from 'react';
+import { FC, FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Badge, Box, Button, Flex, Input, Text } from '@chakra-ui/react';
 import { RotateCcw, Send } from 'lucide-react';
+import type { Socket } from 'socket.io-client';
 import { Layout } from '@/components/library';
 import { PageHeader, Panel } from '@/components/library/cl';
-import { HOME } from '@/components/library/config/lib/constants/panel';
-import { useTryChatbotMutation, type ChatbotTryReply } from '@/components/library/store/services/tenantApi';
+import { HOME, getProjectSlug } from '@/components/library/config/lib/constants/panel';
+import type { ChatbotTryReply } from '@/components/library/store/services/tenantApi';
+import { askSocket, openChatbotSocket, type ChatbotSocketMessage } from '@/components/library/tenant/chatbotSocket';
 
 /**
  * Hidden test page (not in any menu): chat with Mint's own Qwen on RunPod, as the project's chatbot would answer.
- * Open it inside a project: /<project>/run-ai. The browser only talks to Mint's backend (chatbot/try with provider
- * `runpod`); the backend builds the project's context — the bot's instructions, knowledge articles and the records it
- * reads — and calls RunPod with its own key. Nothing is saved. The first reply after a quiet spell is slow: the worker
- * has to start and load the model.
+ * Open it inside a project: /<project>/run-ai. It talks to Mint's backend over socket.io (chatbot/socket.ts), not
+ * HTTP: Heroku ends a request at 30 seconds and a cold RunPod worker takes longer. The backend keeps the conversation
+ * — the page sends only the new message and the conversation's id, and the backend sends the whole history to the AI,
+ * so RunPod holds nothing between messages. The backend also builds the project's context (the bot's instructions,
+ * knowledge articles and the records it reads) and calls RunPod with its own key.
  */
 
 type Msg = { role: 'user' | 'assistant'; text: string; error?: boolean; meta?: ChatbotTryReply };
 
+const DRAFT = { provider: 'runpod', model: 'Qwen/Qwen3-8B' };
+const idKey = (project: string) => `mint_run_ai_${project}`;
+
 export default function RunAiPage() {
 	const [messages, setMessages] = useState<Msg[]>([]);
 	const [text, setText] = useState('');
-	const [ask, { isLoading }] = useTryChatbotMutation();
+	const [isLoading, setLoading] = useState(false);
+	const [connected, setConnected] = useState(false);
 	const [waited, setWaited] = useState(0);
+	const socket = useRef<Socket | null>(null);
+	const conversationId = useRef<string | null>(null);
+	const project = useRef<string>('');
 	const end = useRef<HTMLDivElement>(null);
+
+	const keepId = (id: string | null) => {
+		conversationId.current = id;
+		try {
+			if (id) localStorage.setItem(idKey(project.current), id);
+			else localStorage.removeItem(idKey(project.current));
+		} catch {}
+	};
+
+	// Connect, then load this project's conversation from the backend.
+	useEffect(() => {
+		project.current = getProjectSlug() || '';
+		try {
+			conversationId.current = localStorage.getItem(idKey(project.current));
+		} catch {}
+		const s = openChatbotSocket();
+		socket.current = s;
+		const loadHistory = async () => {
+			setConnected(true);
+			const r: any = await askSocket(s, 'chatbot:history', { project: project.current, conversationId: conversationId.current }, 15_000);
+			if (!r.ok) return;
+			keepId(r.conversationId);
+			setMessages((r.messages as ChatbotSocketMessage[]).map(m => ({ role: m.role, text: m.text })));
+		};
+		s.on('connect', loadHistory);
+		s.on('disconnect', () => setConnected(false));
+		return () => {
+			s.off('connect', loadHistory);
+			s.disconnect();
+			socket.current = null;
+		};
+	}, []);
 
 	useEffect(() => {
 		end.current?.scrollIntoView({ block: 'nearest' });
@@ -39,20 +81,28 @@ export default function RunAiPage() {
 	const send = async (e: FormEvent) => {
 		e.preventDefault();
 		const t = text.trim();
-		if (!t || isLoading) return;
-		const next: Msg[] = [...messages, { role: 'user', text: t }];
+		if (!t || isLoading || !socket.current) return;
+		const next: Msg[] = [...messages.filter(m => !m.error), { role: 'user', text: t }];
 		setMessages(next);
 		setText('');
-		try {
-			const r = await ask({
-				messages: next.filter(m => !m.error).map(m => ({ role: m.role, text: m.text })),
-				draft: { provider: 'runpod', model: 'Qwen/Qwen3-8B' },
-			}).unwrap();
-			setMessages([...next, { role: 'assistant', text: r.reply || '(no answer)', meta: r }]);
-		} catch (err: any) {
-			setMessages([...next, { role: 'assistant', text: err?.data?.message || 'No answer — try again.', error: true }]);
+		setLoading(true);
+		const r: any = await askSocket(socket.current, 'chatbot:send', { project: project.current, conversationId: conversationId.current, text: t, draft: DRAFT });
+		setLoading(false);
+		if (r.ok) {
+			keepId(r.conversationId);
+			setMessages([...next, { role: 'assistant', text: r.data?.reply || '(no answer)', meta: r.data }]);
+		} else {
+			if (r.code === 'conversation_not_found') keepId(null);
+			setMessages([...next, { role: 'assistant', text: r.message || 'No answer — try again.', error: true }]);
 		}
 	};
+
+	const startOver = useCallback(async () => {
+		setMessages([]);
+		if (!socket.current) return keepId(null);
+		const r: any = await askSocket(socket.current, 'chatbot:new', { project: project.current }, 15_000);
+		keepId(r.ok ? r.conversationId : null);
+	}, []);
 
 	return (
 		<Layout
@@ -75,7 +125,7 @@ export default function RunAiPage() {
 							Test
 						</Badge>
 					}
-					meta='Qwen on RunPod, answering with this project’s chatbot instructions and knowledge. Nothing is saved. The first reply after a quiet spell is slow while the worker starts.'
+					meta='Qwen on RunPod, answering with this project’s chatbot instructions and knowledge. Mint keeps this chat for you (30 days); Start over begins a new one. The first reply after a quiet spell is slow while the worker starts.'
 				/>
 				<Panel
 					title='Chat'
@@ -83,7 +133,7 @@ export default function RunAiPage() {
 						<Button
 							size='xs'
 							variant='ghost'
-							onClick={() => setMessages([])}
+							onClick={startOver}
 							disabled={!messages.length || isLoading}>
 							<RotateCcw size={13} />
 							Start over
@@ -141,7 +191,7 @@ export default function RunAiPage() {
 									size='sm'
 									type='submit'
 									loading={isLoading}
-									disabled={!text.trim()}
+									disabled={!text.trim() || !connected}
 									aria-label='Send'>
 									<Send size={14} />
 								</Button>
