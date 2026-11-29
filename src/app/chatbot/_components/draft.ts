@@ -28,6 +28,8 @@ export const MODEL_HINT: Record<ChatbotProvider, string> = {
 	anthropic: 'claude-haiku-5-5',
 	openai: 'gpt-5-mini',
 	gemini: 'gemini-2.5-flash',
+	// Mint's own Qwen on RunPod: not in the provider list, only the hidden /run-ai test page uses it
+	runpod: 'Qwen/Qwen3-8B',
 };
 
 export const fromSettings = (s?: ChatbotSettings | null): Draft => ({

@@ -1024,7 +1024,7 @@ const ORG = ['tenant-org', 'self'];
 
 /* ------------------------------------------------------------ the chatbot (backend docs/chatbot) */
 
-export type ChatbotProvider = 'anthropic' | 'openai' | 'gemini';
+export type ChatbotProvider = 'anthropic' | 'openai' | 'gemini' | 'runpod';
 export type ChatbotSource = { route: string; label?: string; fields?: string[]; limit?: number };
 export type ChatbotSettings = {
 	live: boolean;

@@ -44,6 +44,8 @@ export const PROJECT_PAGES = new Set([
 	'store',
 	// The project's AI chatbot (backend docs/chatbot).
 	'chatbot',
+	// Hidden test page for the RunPod Qwen model (not in any menu).
+	'run-ai',
 ]);
 
 // Every top-level page folder (next.config.mjs); any other first segment is a project.
