@@ -12,7 +12,7 @@ import GuideLink from '@/components/library/tenant/GuideLink';
 import { PasswordInput } from '@/components/ui/password-input';
 import { toaster } from '@/components/ui/toaster';
 import { useGetChatbotQuery, useSaveChatbotMutation, type ChatbotProvider, type ChatbotView } from '@/components/library/store/services/tenantApi';
-import { MODEL_HINT, PROVIDERS, fromSettings, same, toInput, type Draft } from './_components/draft';
+import { MODEL_HINT, PROVIDERS, fromSettings, needsKey, same, toInput, type Draft } from './_components/draft';
 import DemoChat from './_components/DemoChat';
 import KnowledgeTab from './_components/KnowledgeTab';
 import InstallTab from './_components/InstallTab';
@@ -65,6 +65,7 @@ const AiTab: FC<{ data: ChatbotView; draft: Draft; set: (p: Partial<Draft>) => v
 	const provider = PROVIDERS.find(p => p.value === draft.provider) || PROVIDERS[0];
 	const listed = data.choices.models[draft.provider] || [];
 	const keyShown = s?.hasKey && !draft.clearKey;
+	const ownKey = needsKey(draft.provider);
 	return (
 		<Flex
 			direction='column'
@@ -113,6 +114,15 @@ const AiTab: FC<{ data: ChatbotView; draft: Draft; set: (p: Partial<Draft>) => v
 					)}
 				</Row>
 			</Grid>
+			{!ownKey && (
+				<Text
+					id='chatbot-key'
+					fontSize='13px'
+					color='fg.muted'>
+					Mint AI runs on Mint’s own servers, so there’s no key to add and nothing to pay an AI company. The first answer after a quiet spell can take up to a minute while it wakes up. It answers questions but doesn’t save leads by itself yet.
+				</Text>
+			)}
+			{ownKey && (
 			<Row
 				id='chatbot-key'
 				title='API key'
@@ -164,7 +174,8 @@ const AiTab: FC<{ data: ChatbotView; draft: Draft; set: (p: Partial<Draft>) => v
 					/>
 				)}
 			</Row>
-			{draft.clearKey && !draft.apiKey && (
+			)}
+			{ownKey && draft.clearKey && !draft.apiKey && (
 				<Text
 					fontSize='12px'
 					color='red.fg'>

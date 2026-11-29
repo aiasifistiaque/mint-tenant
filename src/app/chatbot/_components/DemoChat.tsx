@@ -6,7 +6,7 @@ import { RotateCcw, Send } from 'lucide-react';
 import { useTryChatbotMutation, type ChatbotTryReply } from '@/components/library/store/services/tenantApi';
 import { Panel } from '@/components/library/cl';
 import GuideLink from '@/components/library/tenant/GuideLink';
-import { toInput, type Draft } from './draft';
+import { needsKey, toInput, type Draft } from './draft';
 
 type Msg = { role: 'user' | 'assistant'; text: string; error?: boolean; meta?: ChatbotTryReply };
 
@@ -19,7 +19,7 @@ const DemoChat: FC<{ draft: Draft; hasKey: boolean }> = ({ draft, hasKey }) => {
 	const [text, setText] = useState('');
 	const [ask, { isLoading }] = useTryChatbotMutation();
 	const end = useRef<HTMLDivElement>(null);
-	const canTalk = hasKey || !!draft.apiKey.trim();
+	const canTalk = hasKey || !!draft.apiKey.trim() || !needsKey(draft.provider);
 
 	useEffect(() => {
 		end.current?.scrollIntoView({ block: 'nearest' });

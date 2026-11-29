@@ -17,7 +17,9 @@ export type Draft = {
 	clearKey: boolean;
 };
 
-export const PROVIDERS: { value: ChatbotProvider; label: string; keyFrom: string; keyHint: string }[] = [
+/** `ownKey: false` = Mint's own AI (Qwen on Mint's RunPod endpoint): no key to add, Mint runs it. */
+export const PROVIDERS: { value: ChatbotProvider; label: string; keyFrom: string; keyHint: string; ownKey?: false }[] = [
+	{ value: 'runpod', label: 'Mint AI', keyFrom: '', keyHint: '', ownKey: false },
 	{ value: 'anthropic', label: 'Claude (Anthropic)', keyFrom: 'https://console.anthropic.com/settings/keys', keyHint: 'sk-ant-…' },
 	{ value: 'openai', label: 'ChatGPT (OpenAI)', keyFrom: 'https://platform.openai.com/api-keys', keyHint: 'sk-…' },
 	{ value: 'gemini', label: 'Gemini (Google)', keyFrom: 'https://aistudio.google.com/app/apikey', keyHint: 'AIza…' },
@@ -28,7 +30,7 @@ export const MODEL_HINT: Record<ChatbotProvider, string> = {
 	anthropic: 'claude-haiku-5-5',
 	openai: 'gpt-5-mini',
 	gemini: 'gemini-2.5-flash',
-	// Mint's own Qwen on RunPod: not in the provider list, only the hidden /run-ai test page uses it
+	// Mint AI: Mint's own Qwen on RunPod (no project key)
 	runpod: 'Qwen/Qwen3-8B',
 };
 
@@ -56,5 +58,8 @@ export const toInput = (d: Draft, { forTry = false } = {}): ChatbotInput => {
 	else if (clearKey && !forTry) body.clearKey = true;
 	return body;
 };
+
+/** Whether the picked AI needs the project's own API key (Mint AI doesn't). */
+export const needsKey = (provider: ChatbotProvider) => PROVIDERS.find(p => p.value === provider)?.ownKey !== false;
 
 export const same = (a: Draft, b: Draft) => JSON.stringify(a) === JSON.stringify(b);
