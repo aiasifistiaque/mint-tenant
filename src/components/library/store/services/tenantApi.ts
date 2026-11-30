@@ -1025,7 +1025,9 @@ const ORG = ['tenant-org', 'self'];
 /* ------------------------------------------------------------ the chatbot (backend docs/chatbot) */
 
 export type ChatbotProvider = 'anthropic' | 'openai' | 'gemini' | 'runpod';
-export type ChatbotSource = { route: string; label?: string; fields?: string[]; limit?: number };
+/** `mode`: every record (newest first, up to `limit`), `only` the picked `records`, or all `except` them. */
+export type ChatbotSourceMode = 'all' | 'only' | 'except';
+export type ChatbotSource = { route: string; label?: string; fields?: string[]; limit?: number; mode?: ChatbotSourceMode; records?: string[] };
 export type ChatbotSettings = {
 	live: boolean;
 	provider: ChatbotProvider;
@@ -1548,6 +1550,12 @@ export const tenantApi = mainApi.injectEndpoints({
 		getChatbotSources: builder.query<{ doc: ChatbotSourceModel[] }, void>({
 			query: () => 'chatbot/sources',
 		}),
+		getChatbotSourceRecords: builder.query<{ doc: { _id: string; label: string }[] }, { route: string; search?: string; ids?: string[] }>({
+			query: ({ route, search = '', ids = [] }) => ({
+				url: `chatbot/sources/${encodeURIComponent(route)}/records`,
+				params: { search, ...(ids.length ? { ids: ids.join(',') } : {}) },
+			}),
+		}),
 		getChatbotKnowledge: builder.query<ChatbotKnowledge, void>({
 			query: () => 'chatbot/knowledge',
 			providesTags: ['tenant-chatbot-knowledge'],
@@ -1728,6 +1736,7 @@ export const {
 	useGetChatbotQuery,
 	useSaveChatbotMutation,
 	useGetChatbotSourcesQuery,
+	useGetChatbotSourceRecordsQuery,
 	useGetChatbotKnowledgeQuery,
 	useUploadChatbotDocumentMutation,
 	useTryChatbotMutation,

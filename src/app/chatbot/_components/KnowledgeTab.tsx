@@ -18,6 +18,7 @@ import {
 	type ChatbotView,
 } from '@/components/library/store/services/tenantApi';
 import type { Draft } from './draft';
+import SourceRecords from './SourceRecords';
 
 const label: any = { fontSize: '13px', fontWeight: '600' };
 const hint: any = { fontSize: '12px', color: 'fg.muted' };
@@ -59,7 +60,7 @@ const KnowledgeTab: FC<{ data: ChatbotView; draft: Draft; set: (patch: Partial<D
 	const addSource = (route: string) => {
 		const m = models.find(x => x.route === route);
 		if (!m) return;
-		set({ sources: [...draft.sources, { route, label: m.title, fields: m.fields.slice(0, 12).map(f => f.key), limit: 100 }] });
+		set({ sources: [...draft.sources, { route, label: m.title, fields: m.fields.slice(0, 12).map(f => f.key), limit: 100, mode: 'all', records: [] }] });
 		setAdding('');
 	};
 
@@ -124,8 +125,9 @@ const KnowledgeTab: FC<{ data: ChatbotView; draft: Draft; set: (patch: Partial<D
 			<Box id='chatbot-sources'>
 				<Text {...label}>From your pages</Text>
 				<Text {...hint}>
-					Records the bot reads from this project’s own pages — packages, services, products, FAQs. It sees changes within a few minutes; records
-					marked inactive are left out.
+					Records the bot reads from this project’s own pages — packages, services, products, projects, FAQs. Pick the fields it reads, and
+					which records: every one, only some, or all but some (a client or project you’d rather it didn’t talk about). It sees changes
+					within a few minutes; records marked inactive are left out.
 				</Text>
 				<Flex
 					direction='column'
@@ -183,6 +185,7 @@ const KnowledgeTab: FC<{ data: ChatbotView; draft: Draft; set: (patch: Partial<D
 									</Button>
 								</Flex>
 								{m ? (
+									<>
 									<Flex
 										gap={3}
 										wrap='wrap'
@@ -204,6 +207,11 @@ const KnowledgeTab: FC<{ data: ChatbotView; draft: Draft; set: (patch: Partial<D
 											);
 										})}
 									</Flex>
+									<SourceRecords
+										source={s}
+										onChange={patch => setSource(s.route, patch)}
+									/>
+									</>
 								) : (
 									!isLoading && (
 										<Text

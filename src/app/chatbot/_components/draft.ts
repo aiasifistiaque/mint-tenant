@@ -45,7 +45,14 @@ export const fromSettings = (s?: ChatbotSettings | null): Draft => ({
 	collectLeads: s?.collectLeads ?? true,
 	pauseHours: s?.pauseHours ?? 12,
 	dailyLimit: s?.dailyLimit ?? 500,
-	sources: (s?.sources || []).map(x => ({ route: x.route, label: x.label || '', fields: x.fields || [], limit: x.limit || 100 })),
+	sources: (s?.sources || []).map(x => ({
+		route: x.route,
+		label: x.label || '',
+		fields: x.fields || [],
+		limit: x.limit || 100,
+		mode: x.mode || 'all',
+		records: x.records || [],
+	})),
 	apiKey: '',
 	clearKey: false,
 });
