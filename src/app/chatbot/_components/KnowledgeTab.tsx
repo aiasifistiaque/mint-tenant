@@ -3,7 +3,7 @@
 import { FC, useRef, useState } from 'react';
 import NextLink from 'next/link';
 import { Box, Button, Checkbox, Flex, Input, Skeleton, Text } from '@chakra-ui/react';
-import { BookOpen, FileUp, Plus, Trash2 } from 'lucide-react';
+import { BookOpen, FileUp, Globe, Plus, Trash2 } from 'lucide-react';
 import { Dialog, DialogBody, DialogCloseButton, DialogFooter, DialogHeader, DiscardButton } from '@/components/library';
 import { Dropdown } from '@/components/library/cl';
 import { styles } from '@/components/library/config';
@@ -32,6 +32,7 @@ const KnowledgeTab: FC<{ data: ChatbotView; draft: Draft; set: (patch: Partial<D
 	const [upload, { isLoading: uploading }] = useUploadChatbotDocumentMutation();
 	const [seeing, setSeeing] = useState(false);
 	const [adding, setAdding] = useState('');
+	const [site, setSite] = useState('');
 	const file = useRef<HTMLInputElement>(null);
 	const models = sources?.doc || [];
 	const picked = new Set(draft.sources.map(s => s.route));
@@ -62,6 +63,22 @@ const KnowledgeTab: FC<{ data: ChatbotView; draft: Draft; set: (patch: Partial<D
 		if (!m) return;
 		set({ sources: [...draft.sources, { route, label: m.title, fields: m.fields.slice(0, 12).map(f => f.key), limit: 100, mode: 'all', records: [] }] });
 		setAdding('');
+	};
+
+	const addSite = () => {
+		const raw = site.trim().replace(/\/+$/, '');
+		if (!raw) return;
+		let base = '';
+		try {
+			const u = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+			if (u.hostname.includes('.')) base = `${u.protocol}//${u.host}`;
+		} catch {}
+		if (!base) {
+			toaster.create({ type: 'error', title: `“${raw}” isn’t a website address.` });
+			return;
+		}
+		if (!draft.websites.includes(base)) set({ websites: [...draft.websites, base] });
+		setSite('');
 	};
 
 	return (
@@ -249,6 +266,73 @@ const KnowledgeTab: FC<{ data: ChatbotView; draft: Draft; set: (patch: Partial<D
 				</Flex>
 			</Box>
 
+			<Box id='chatbot-websites'>
+				<Text {...label}>Websites it reads</Text>
+				<Text {...hint}>
+					Every page in each website’s sitemap, word for word — your own site, product sites, docs. Pages are read again every 6 hours; menus
+					and footers are kept once. Up to 10 websites and 80 pages each. If a page and your articles disagree, the bot goes by the articles.
+				</Text>
+				<Flex
+					direction='column'
+					gap={2}
+					mt={3}>
+					{draft.websites.map(w => (
+						<Flex
+							key={w}
+							align='center'
+							gap={2}
+							px={3}
+							py={2}
+							borderWidth='1px'
+							borderRadius='8px'>
+							<Globe
+								size={14}
+								opacity={0.6}
+							/>
+							<Text
+								fontSize='13px'
+								flex={1}
+								truncate>
+								<a
+									href={w}
+									target='_blank'
+									rel='noreferrer'>
+									{w.replace(/^https?:\/\//, '')}
+								</a>
+							</Text>
+							<Button
+								size='2xs'
+								variant='ghost'
+								aria-label={`Stop reading ${w}`}
+								onClick={() => set({ websites: draft.websites.filter(x => x !== w) })}>
+								<Trash2 size={13} />
+							</Button>
+						</Flex>
+					))}
+					<Flex
+						gap={2}
+						align='center'>
+						<Input
+							size='sm'
+							w='280px'
+							value={site}
+							placeholder='www.example.com'
+							disabled={draft.websites.length >= 10}
+							onChange={e => setSite(e.target.value)}
+							onKeyDown={e => e.key === 'Enter' && addSite()}
+						/>
+						<Button
+							size='sm'
+							variant='outline'
+							disabled={!site.trim() || draft.websites.length >= 10}
+							onClick={addSite}>
+							<Plus size={13} />
+							Add website
+						</Button>
+					</Flex>
+				</Flex>
+			</Box>
+
 			<Box>
 				<Button
 					size='xs'
@@ -280,7 +364,7 @@ const KnowledgeDialog: FC<{ onClose: () => void }> = ({ onClose }) => {
 				icon={<BookOpen size={17} strokeWidth={1.75} />}
 				description={
 					data
-						? `${data.counts.articles} articles and ${data.counts.records} records · ${data.chars.toLocaleString()} characters${data.trimmed ? ' — trimmed to fit, so the last ones are left out' : ''}`
+						? `${data.counts.articles} articles, ${data.counts.records} records${data.counts.pages ? ` and ${data.counts.pages} website pages` : ''} · ${data.chars.toLocaleString()} characters${data.trimmed ? ' — trimmed to fit, so the last ones are left out' : ''}`
 						: 'Reading…'
 				}>
 				What the bot knows

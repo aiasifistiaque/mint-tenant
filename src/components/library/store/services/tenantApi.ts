@@ -1042,6 +1042,8 @@ export type ChatbotSettings = {
 	pauseHours: number;
 	dailyLimit: number;
 	sources: ChatbotSource[];
+	/** Websites the bot reads, every page in their sitemaps (CB-06). */
+	websites?: string[];
 	updatedAt?: string;
 };
 /** The social bot: the chatbot on the project's Facebook Page and Instagram, through its own Meta app. Never the secrets. */
@@ -1076,7 +1078,7 @@ export type ChatbotView = {
 /** What the page sends: a new key in `apiKey` ('' keeps the saved one), `clearKey` removes it. */
 export type ChatbotInput = Partial<Omit<ChatbotSettings, 'hasKey' | 'apiKeyLast4' | 'updatedAt'>> & { apiKey?: string; clearKey?: boolean };
 export type ChatbotSourceModel = { route: string; title: string; fields: { key: string; label: string; kind: string }[] };
-export type ChatbotKnowledge = { rules: string; text: string; chars: number; trimmed: boolean; counts: { articles: number; records: number } };
+export type ChatbotKnowledge = { rules: string; text: string; chars: number; trimmed: boolean; counts: { articles: number; records: number; pages?: number } };
 export type ChatbotTryReply = {
 	reply: string;
 	refused: boolean;

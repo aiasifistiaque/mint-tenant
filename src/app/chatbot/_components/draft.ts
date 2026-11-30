@@ -13,6 +13,7 @@ export type Draft = {
 	pauseHours: number;
 	dailyLimit: number;
 	sources: ChatbotSource[];
+	websites: string[];
 	apiKey: string;
 	clearKey: boolean;
 };
@@ -53,6 +54,7 @@ export const fromSettings = (s?: ChatbotSettings | null): Draft => ({
 		mode: x.mode || 'all',
 		records: x.records || [],
 	})),
+	websites: s?.websites || [],
 	apiKey: '',
 	clearKey: false,
 });
