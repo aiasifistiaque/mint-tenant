@@ -52,12 +52,12 @@ const APP: Record<AppKind, { url: string; name: string }> = {
 	panel: { url: PANEL_URL, name: 'the panel app' },
 };
 /**
- * A panel-app project's own address (backend docs/spaces): <publicSlug>.mintapp.dev, where only its logins sign in.
- * Stores and Mint SEO keep their app's address until they have subdomains of their own (SP-06).
+ * A project's own address (backend docs/spaces): <publicSlug>.mintapp.dev, where only its logins sign in. Stores,
+ * Mint SEO and Mint Accounting too (SP-06): the panel app passes their address on to their own app.
  */
 const SPACE_DOMAIN = (process.env.NEXT_PUBLIC_SPACE_DOMAIN || 'mintapp.dev').toLowerCase();
 const signInUrl = (kind: AppKind, publicSlug = '') =>
-	kind === 'panel' && /^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/.test(publicSlug) && !publicSlug.includes('--') ? `https://${publicSlug}.${SPACE_DOMAIN}` : APP[kind].url;
+	/^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/.test(publicSlug) && !publicSlug.includes('--') ? `https://${publicSlug}.${SPACE_DOMAIN}` : APP[kind].url;
 const SEO_ADMIN = 'SEO admin — pages, SEO, link previews, redirects, tracking, analytics and the site’s connection';
 
 /** The access dropdown's value: a role id, SUPER, or '' (a store's own fixed access). */
