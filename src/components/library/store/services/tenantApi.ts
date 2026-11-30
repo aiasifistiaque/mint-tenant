@@ -65,11 +65,16 @@ export type MediaScope = 'project' | 'organization';
 /** Which projects a member (or invitation) opens (WO-22): every one, or these ids. */
 export type ProjectAccess = { allProjects: boolean; projects: string[] };
 
+/** A project address as checked (backend docs/spaces): cleaned, free or why not, and a free one to offer. */
+export type ProjectAddressCheck = { address: string; available: boolean; reason?: string; suggestion?: string; url?: string };
+
 export type TenantProject = {
 	_id: string;
 	name: string;
 	slug: string;
 	publicSlug: string;
+	/** Its own address, where its panel logins sign in (backend docs/spaces): https://<publicSlug>.mintapp.dev, or null. */
+	spaceUrl?: string | null;
 	type: ProjectType;
 	/** A website's edition (backend docs/seo-panel D1): `seo` = an existing site connected to Mint SEO. */
 	edition?: 'seo';
@@ -1215,10 +1220,15 @@ export const tenantApi = mainApi.injectEndpoints({
 		}),
 		createProject: builder.mutation<
 			TenantProject,
-			{ name: string; type: ProjectType; edition?: 'seo'; description?: string; domains?: string[]; color?: string; icon?: string; mediaScope?: MediaScope }
+			{ name: string; type: ProjectType; edition?: 'seo'; address?: string; description?: string; domains?: string[]; color?: string; icon?: string; mediaScope?: MediaScope }
 		>({
 			query: body => ({ url: 'projects', method: 'POST', body }),
 			invalidatesTags: ['tenant-projects', 'self', 'tenant-org'],
+		}),
+		/** Is this address free for a new project (backend docs/spaces SP-01)? Asked as it's typed. */
+		checkProjectAddress: builder.query<ProjectAddressCheck, string>({
+			query: value => `projects/address?value=${encodeURIComponent(value)}`,
+			keepUnusedDataFor: 5,
 		}),
 		updateProject: builder.mutation<TenantProject, { id: string } & Partial<Omit<TenantProject, '_id'>>>({
 			query: ({ id, ...body }) => ({ url: `projects/${id}`, method: 'PUT', body }),
@@ -1851,6 +1861,7 @@ export const {
 	useGetProjectsQuery,
 	useGetTenantProjectQuery,
 	useCreateProjectMutation,
+	useLazyCheckProjectAddressQuery,
 	useUpdateProjectMutation,
 	usePinProjectMutation,
 	useDeleteProjectMutation,

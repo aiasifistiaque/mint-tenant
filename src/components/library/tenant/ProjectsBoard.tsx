@@ -1,6 +1,7 @@
 'use client';
 
 import { FC, FormEvent, ReactNode, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Box, Button, Center, Field, Flex, Grid, Input, SegmentGroup, Skeleton, Text, Textarea } from '@chakra-ui/react';
 import { Archive, ArchiveRestore, Boxes, Calculator, Globe, Store, LayoutGrid, LayoutTemplate, MoreHorizontal, Pencil, Pin, PinOff, PlugZap, Plus, Search, Trash2, Wrench, X } from 'lucide-react';
 import {
@@ -33,7 +34,7 @@ import { GLYPH, TONES, Tone } from '@/theme/tones';
 
 const errorText = (e: any) => e?.data?.message || 'Something went wrong — try again.';
 
-const TYPES: { value: ProjectType; title: string; hint: string; icon: ReactNode }[] = [
+export const TYPES: { value: ProjectType; title: string; hint: string; icon: ReactNode }[] = [
 	{ value: 'app', title: 'App', hint: 'Your own models, pages, sidebar and dashboard — an internal tool, a CRM.', icon: <LayoutGrid size={18} /> },
 	{ value: 'website', title: 'Website', hint: 'Pages, SEO, content blocks and site settings, with a site API and analytics.', icon: <Globe size={18} /> },
 	{ value: 'api', title: 'API', hint: 'A backend for your own app or site: models behind endpoints, customer sign-in, webhooks.', icon: <PlugZap size={18} /> },
@@ -42,7 +43,7 @@ const TYPES: { value: ProjectType; title: string; hint: string; icon: ReactNode 
 ];
 
 /** Each kind's colour, from the website's tones. */
-const KIND_TONE: Record<string, Tone> = { app: 'emerald', website: 'sky', api: 'violet', ecommerce: 'amber', accounting: 'rose' };
+export const KIND_TONE: Record<string, Tone> = { app: 'emerald', website: 'sky', api: 'violet', ecommerce: 'amber', accounting: 'rose' };
 
 /** A project's kind, as a word and an icon. */
 const KIND: Record<ProjectType, { label: string; icon: ReactNode }> = Object.fromEntries(TYPES.map(t => [t.value, { label: t.title, icon: t.icon }])) as any;
@@ -50,11 +51,11 @@ const KIND: Record<ProjectType, { label: string; icon: ReactNode }> = Object.fro
 const kindOf = (p: TenantProject) => (p.edition === 'seo' ? { label: 'Mint SEO', icon: <Search size={18} /> } : KIND[p.type] || KIND.app);
 
 /** Mint SEO's address, where an SEO project's logins sign in. */
-const SEO_URL = (process.env.NEXT_PUBLIC_SEO_URL || 'https://seo.tcrypt.site').replace(/\/+$/, '');
+export const SEO_URL = (process.env.NEXT_PUBLIC_SEO_URL || 'https://seo.tcrypt.site').replace(/\/+$/, '');
 /** Where an accounting project's logins sign in (backend docs/accounting D7). */
-const ACCOUNTING_URL = (process.env.NEXT_PUBLIC_ACCOUNTING_URL || 'https://accounting.tcrypt.site').replace(/\/+$/, '');
+export const ACCOUNTING_URL = (process.env.NEXT_PUBLIC_ACCOUNTING_URL || 'https://accounting.tcrypt.site').replace(/\/+$/, '');
 
-const domainList = (text: string) =>
+export const domainList = (text: string) =>
 	text
 		.split(/[\s,]+/)
 		.map(d => d.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, ''))
@@ -127,7 +128,7 @@ const StartCard: FC<{ on: boolean; onClick: () => void; icon: ReactNode; title: 
  * here — the new project's Get started asks the template's questions and
  * builds it. `value` is a template key, 'own', or '' (choose on Get started).
  */
-const StartFrom: FC<{ type: ProjectType; value: string; onChange: (v: string, t?: ProjectTemplateCard) => void }> = ({ type, value, onChange }) => {
+export const StartFrom: FC<{ type: ProjectType; value: string; onChange: (v: string, t?: ProjectTemplateCard) => void }> = ({ type, value, onChange }) => {
 	const { data, isFetching, isError } = useGetNewProjectTemplatesQuery(type);
 	const templates = data?.doc || [];
 	// Nothing published for this kind (or an older server without the route): Get started takes it from here.
@@ -659,8 +660,6 @@ const ProjectsBoard: FC<{ welcome?: boolean }> = ({ welcome }) => {
 	const [showArchived, setShowArchived] = useState(false);
 	const [kind, setKind] = useState<'all' | ProjectType>('all');
 	const { data, isLoading } = useGetProjectsQuery({ archived: showArchived });
-	const [creating, setCreating] = useState(false);
-	const [createType, setCreateType] = useState<ProjectType>('app');
 	const [q, setQ] = useState('');
 	const all = data?.doc || [];
 	const needle = q.trim().toLowerCase();
@@ -689,10 +688,9 @@ const ProjectsBoard: FC<{ welcome?: boolean }> = ({ welcome }) => {
 	const canCreate = can('create-projects');
 	// Home, before the organization's first project: the first steps take the page (FirstSteps).
 	const firstRun = welcome && !isLoading && !showArchived && !all.length && canCreate;
-	const create = (type: ProjectType = 'app') => {
-		setCreateType(type);
-		setCreating(true);
-	};
+	// New project is a page in steps (backend docs/spaces SP-04).
+	const router = useRouter();
+	const create = (type: ProjectType = 'app') => router.push(`/projects/new${type === 'app' ? '' : `?type=${type}`}`);
 
 	return (
 		<Flex
@@ -936,11 +934,6 @@ const ProjectsBoard: FC<{ welcome?: boolean }> = ({ welcome }) => {
 			{/* Projects in this account's other organizations, under their names (WO-47). */}
 			<OtherOrgProjects />
 			<Workspaces />
-			<ProjectDialog
-				open={creating}
-				initialType={createType}
-				onClose={() => setCreating(false)}
-			/>
 		</Flex>
 	);
 };
@@ -961,7 +954,7 @@ const GroupLabel: FC<{ icon?: ReactNode; children: ReactNode }> = ({ icon, child
 	</Flex>
 );
 
-const labelCss: any = { fontSize: '13px', fontWeight: '600', m: 0 };
-const helperCss: any = { fontSize: '12px', color: 'fg.muted', m: 0 };
+export const labelCss: any = { fontSize: '13px', fontWeight: '600', m: 0 };
+export const helperCss: any = { fontSize: '12px', color: 'fg.muted', m: 0 };
 
 export default ProjectsBoard;

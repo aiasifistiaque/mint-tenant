@@ -51,6 +51,13 @@ const APP: Record<AppKind, { url: string; name: string }> = {
 	seo: { url: SEO_URL, name: 'Mint SEO' },
 	panel: { url: PANEL_URL, name: 'the panel app' },
 };
+/**
+ * A panel-app project's own address (backend docs/spaces): <publicSlug>.mintapp.dev, where only its logins sign in.
+ * Stores and Mint SEO keep their app's address until they have subdomains of their own (SP-06).
+ */
+const SPACE_DOMAIN = (process.env.NEXT_PUBLIC_SPACE_DOMAIN || 'mintapp.dev').toLowerCase();
+const signInUrl = (kind: AppKind, publicSlug = '') =>
+	kind === 'panel' && /^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/.test(publicSlug) && !publicSlug.includes('--') ? `https://${publicSlug}.${SPACE_DOMAIN}` : APP[kind].url;
 const SEO_ADMIN = 'SEO admin — pages, SEO, link previews, redirects, tracking, analytics and the site’s connection';
 
 /** The access dropdown's value: a role id, SUPER, or '' (a store's own fixed access). */
@@ -443,10 +450,9 @@ const Row: FC<{ admin: PanelAdmin; access: string; accessLabel: string; onPermis
 	</Flex>
 );
 
-const Logins: FC<{ admins: PanelAdmin[]; roles: { _id: string; name: string }[]; projectName: string; kind: AppKind }> = ({ admins, roles, projectName, kind }) => {
+const Logins: FC<{ admins: PanelAdmin[]; roles: { _id: string; name: string }[]; projectName: string; kind: AppKind; appUrl: string }> = ({ admins, roles, projectName, kind, appUrl }) => {
 	const store = kind === 'store';
 	const seo = kind === 'seo';
-	const appUrl = APP[kind].url;
 	const choices = seo
 		? [
 				{ value: '', label: SEO_ADMIN },
@@ -785,11 +791,10 @@ const Logins: FC<{ admins: PanelAdmin[]; roles: { _id: string; name: string }[];
  * password. Its access is a role like any login's, but it never manages panel users. Only the project's
  * managers see this card; the panel apps' super admins don't.
  */
-const DemoCard: FC<{ demo: DemoLogin | null; roles: { _id: string; name: string }[]; kind: AppKind }> = ({ demo, roles, kind }) => {
+const DemoCard: FC<{ demo: DemoLogin | null; roles: { _id: string; name: string }[]; kind: AppKind; appUrl: string }> = ({ demo, roles, kind, appUrl }) => {
 	const store = kind === 'store';
 	// An SEO project's demo only looks (backend SEO_DEMO_PERMISSIONS): visitors could otherwise disconnect the real site.
 	const seo = kind === 'seo';
-	const appUrl = APP[kind].url;
 	const link = demo ? `${appUrl}/demo/${demo.demoKey}` : '';
 	const choices = [
 		...(store ? [{ value: '', label: 'Store admin — the store’s orders, products, POS, couriers' }] : []),
@@ -1113,6 +1118,7 @@ export default function PanelAdminsPage() {
 							roles={data.roles || []}
 							projectName={project?.name || ''}
 							kind={kind}
+							appUrl={signInUrl(kind, project?.publicSlug)}
 						/>
 						{/* The project's managers only: the panel apps' super admins get no `demo` back. */}
 						{data.demo !== undefined && (
@@ -1120,6 +1126,7 @@ export default function PanelAdminsPage() {
 								demo={data.demo}
 								roles={data.roles || []}
 								kind={kind}
+								appUrl={signInUrl(kind, project?.publicSlug)}
 							/>
 						)}
 					</>

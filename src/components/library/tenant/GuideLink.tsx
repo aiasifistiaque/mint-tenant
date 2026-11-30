@@ -33,6 +33,7 @@ const GUIDE_OF: Record<string, string> = {
 	projects: 'projects',
 	'project-settings': 'projects',
 	'project-comments': 'projects',
+	'project-address': 'projects',
 	automations: 'automations',
 	'automation-trigger': 'automations',
 	'automation-date': 'automations',
