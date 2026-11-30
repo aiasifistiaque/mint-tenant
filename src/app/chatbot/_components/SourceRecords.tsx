@@ -164,7 +164,7 @@ const SourceRecords: FC<{ source: ChatbotSource; onChange: (patch: Partial<Chatb
 							<Text
 								{...hint}
 								p={2.5}>
-								{search ? 'No record matches that.' : 'This page has no records yet.'}
+								{list.isError ? 'The records couldn’t be loaded — try again in a moment.' : search ? 'No record matches that.' : 'This page has no records yet.'}
 							</Text>
 						)}
 					</Box>
