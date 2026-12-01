@@ -10,6 +10,7 @@ import { HOME, projectHref } from '@/components/library/config/lib/constants/pan
 import { useWorkspace } from '@/components/library/tenant';
 import GuideLink from '@/components/library/tenant/GuideLink';
 import { PasswordInput } from '@/components/ui/password-input';
+import ConnectFacebook from './_components/ConnectFacebook';
 import { toaster } from '@/components/ui/toaster';
 import {
 	useGetChatbotQuery,
@@ -24,6 +25,9 @@ import {
  * (https://api.mintapp.cloud/public/meta/<project id>), and the bot answers with the Page token — no server of the
  * project's own. The page walks through the Meta side step by step, gives the webhook address and verify token to
  * paste, and keeps the App ID, App secret and Page token. Same bot, same knowledge and limits as the Chatbot page.
+ *
+ * Connect Facebook (backend docs/social-connect MB-06) comes first: the project's Pages through Mint's own Meta app,
+ * no app of their own. The own-app steps sit under "Use my own Meta app" (D11), open when they're already set up.
  */
 
 const label: any = { fontSize: '13px', fontWeight: '600', m: 0 };
@@ -169,6 +173,9 @@ export default function SocialBotPage() {
 		if (social) setAppId(social.appId);
 	}, [social?.appId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+	const [ownApp, setOwnApp] = useState<boolean | null>(null);
+	const ownAppOpen = ownApp ?? !!(social && (social.appId || social.hasPageToken));
+
 	const keysChanged = !!social && (appId.trim() !== social.appId || !!appSecret.trim() || !!pageToken.trim());
 
 	const onSave = async () => {
@@ -256,6 +263,19 @@ export default function SocialBotPage() {
 		const keysDone = !!social.appId && social.hasAppSecret && social.hasPageToken;
 
 		return (
+			<Flex
+				direction='column'
+				gap={5}>
+				<ConnectFacebook />
+				<Panel>
+					<Toggle
+						title='Use my own Meta app'
+						hint='For teams that want their own app’s name on the messages. Use one way per Page, not both.'
+						checked={ownAppOpen}
+						onChange={setOwnApp}
+					/>
+				</Panel>
+				{ownAppOpen && (
 			<Grid
 				templateColumns={{ base: '1fr', lg: 'minmax(0, 1fr) 360px' }}
 				gap={5}
@@ -500,6 +520,8 @@ export default function SocialBotPage() {
 					</Badge>
 				</Flex>
 			</Grid>
+				)}
+			</Flex>
 		);
 	};
 
@@ -518,7 +540,7 @@ export default function SocialBotPage() {
 						{ href: '#', title: 'Social bot' },
 					]}
 					title='Social bot'
-					meta='Your chatbot on Messenger and Instagram: make a Meta app, point its webhook at Mint, and the bot answers your Page’s messages.'
+					meta='Your chatbot on Messenger and Instagram: connect your Facebook Page, and the bot answers its messages with what it knows.'
 				/>
 				{body()}
 			</Flex>

@@ -1071,6 +1071,29 @@ export type ChatbotSocial = {
 /** A new secret / token in appSecret / pageToken ('' keeps the saved one). */
 export type ChatbotSocialInput = { appId?: string; appSecret?: string; pageToken?: string; clearPageToken?: boolean; messenger?: boolean; instagram?: boolean };
 
+/** A Facebook Page connected through Mint's own Meta app, Mint Social (backend docs/social-connect). Never the token. */
+export type SocialPage = {
+	pageId: string;
+	pageName: string;
+	pagePicture: string;
+	igId: string;
+	igUsername: string;
+	messenger: boolean;
+	instagram: boolean;
+	status: 'active' | 'token_invalid' | 'disconnected';
+	tokenLast4: string;
+	connectedAt: string | null;
+	lastEventAt: string | null;
+	lastError: string;
+	lastErrorAt: string | null;
+};
+/** The Pages to pick from right after signing in with Facebook (kept 15 minutes). */
+export type SocialPending = {
+	id: string;
+	expiresAt: string;
+	pages: { id: string; name: string; picture: string; igId: string; igUsername: string; connected: '' | 'here' | 'elsewhere'; elsewhere?: string }[];
+};
+
 export type ChatbotView = {
 	locked: boolean;
 	settings: ChatbotSettings | null;
@@ -1559,6 +1582,33 @@ export const tenantApi = mainApi.injectEndpoints({
 			query: () => ({ url: 'chatbot/meta/verify-token', method: 'POST' }),
 			invalidatesTags: ['tenant-chatbot'],
 		}),
+		/* ------------------------ Mint's own Meta app: Connect Facebook (backend docs/social-connect) */
+		getSocialPages: builder.query<{ pages: SocialPage[]; ready: boolean }, void>({
+			query: () => 'chatbot/meta/pages',
+			providesTags: ['tenant-social-pages'],
+		}),
+		getSocialConnectUrl: builder.mutation<{ url: string }, void>({
+			query: () => ({ url: 'chatbot/meta/connect-url', method: 'GET' }),
+		}),
+		getSocialPending: builder.query<SocialPending, string>({
+			query: id => `chatbot/meta/pending/${encodeURIComponent(id)}`,
+			providesTags: ['tenant-social-pages'],
+		}),
+		connectSocialPages: builder.mutation<
+			{ connected: SocialPage[]; failed: { pageId: string; name: string; error: string }[]; moved: { pageId: string; from: string }[]; pages: SocialPage[] },
+			{ pending: string; pages: string[]; move?: boolean }
+		>({
+			query: body => ({ url: 'chatbot/meta/pages', method: 'POST', body }),
+			invalidatesTags: ['tenant-social-pages', 'history'],
+		}),
+		updateSocialPage: builder.mutation<{ page: SocialPage }, { pageId: string; messenger?: boolean; instagram?: boolean }>({
+			query: ({ pageId, ...body }) => ({ url: `chatbot/meta/pages/${pageId}`, method: 'PATCH', body }),
+			invalidatesTags: ['tenant-social-pages'],
+		}),
+		disconnectSocialPage: builder.mutation<{ pageId: string; unsubscribed: boolean; pages: SocialPage[] }, string>({
+			query: pageId => ({ url: `chatbot/meta/pages/${pageId}`, method: 'DELETE' }),
+			invalidatesTags: ['tenant-social-pages', 'history'],
+		}),
 		getChatbotSources: builder.query<{ doc: ChatbotSourceModel[] }, void>({
 			query: () => 'chatbot/sources',
 		}),
@@ -1746,6 +1796,12 @@ export const tenantApi = mainApi.injectEndpoints({
 
 export const {
 	useGetChatbotQuery,
+	useGetSocialPagesQuery,
+	useGetSocialConnectUrlMutation,
+	useGetSocialPendingQuery,
+	useConnectSocialPagesMutation,
+	useUpdateSocialPageMutation,
+	useDisconnectSocialPageMutation,
 	useSaveChatbotMutation,
 	useGetChatbotSourcesQuery,
 	useGetChatbotSourceRecordsQuery,

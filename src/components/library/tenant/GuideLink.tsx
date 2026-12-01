@@ -22,6 +22,7 @@ const GUIDE_OF: Record<string, string> = {
 	'social-bot-webhook': 'chatbot',
 	'social-bot-keys': 'chatbot',
 	'social-bot-live': 'chatbot',
+	'social-bot-connect': 'chatbot',
 	organizations: 'organization',
 	members: 'organization',
 	invitations: 'organization',
