@@ -168,6 +168,8 @@ export const SectionRows: FC<{ rows: any[]; dataModel: Sub[]; actions?: (index: 
 									whiteSpace='pre-wrap'
 									// Long unbroken values (a hash, a token, a URL) wrap instead of being cut off.
 									overflowWrap='anywhere'
+									// …but a short word ("CNAME") never splits.
+									minW='8ch'
 									verticalAlign='top'>
 									{subValue(f, r?.[f.name])}
 								</Table.Cell>

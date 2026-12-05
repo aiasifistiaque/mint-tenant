@@ -10,7 +10,8 @@ import { linkFor } from '../utils/record-link/linked';
 import { Affixed, affixOf } from '../../../functions/affix';
 import { OptionTags } from '../../../functions/optionColors';
 
-const WIDE_TYPES = ['section-data-array', 'section-object', 'custom-section-array', 'keyvalue'];
+/** Field types drawn as a table or a list: they take a whole line of the page. */
+export const WIDE_TYPES = ['section-data-array', 'section-object', 'custom-section-array', 'keyvalue'];
 
 type ViewRowProps = {
 	field: any;

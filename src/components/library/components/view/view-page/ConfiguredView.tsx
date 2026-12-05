@@ -2,12 +2,12 @@
 
 import { FC, Fragment, ReactElement } from 'react';
 import Link from 'next/link';
-import { Flex, Grid, Text } from '@chakra-ui/react';
+import { Box, Flex, Grid, Text } from '@chakra-ui/react';
 import { convertToViewFields, getValue } from '../../../';
 import Panel from '../../../cl/Panel';
 import DataTable from '../../../cl/DataTable';
 import { DetailSkeleton } from '../../../cl/States';
-import ViewRow from './ViewRow';
+import ViewRow, { WIDE_TYPES } from './ViewRow';
 import { viewFieldsByKey } from './sections';
 import { cellNode } from './cells';
 import CopyDetails, { DetailLine, detailLine } from './CopyDetails';
@@ -116,6 +116,17 @@ const ConfiguredView: FC<Props> = ({ slug, schema, view, isLoading, compact, omi
 										block
 									/>
 								</Panel>
+							);
+						// A table (a list of rows) spans every column of the section, so it
+						// isn't squeezed into one column of a two-column layout.
+						else if (WIDE_TYPES.includes(field.type))
+							inline.push(
+								<Box
+									key={`f-${ii}`}
+									gridColumn='1 / -1'
+									minW={0}>
+									{row(field, `f-${ii}-row`)}
+								</Box>
 							);
 						else inline.push(row(field, `f-${ii}`));
 						return;
