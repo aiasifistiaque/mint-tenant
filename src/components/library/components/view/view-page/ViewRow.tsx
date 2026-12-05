@@ -10,6 +10,8 @@ import { linkFor } from '../utils/record-link/linked';
 import { Affixed, affixOf } from '../../../functions/affix';
 import { OptionTags } from '../../../functions/optionColors';
 
+const WIDE_TYPES = ['section-data-array', 'section-object', 'custom-section-array', 'keyvalue'];
+
 type ViewRowProps = {
 	field: any;
 	value: any;
@@ -124,11 +126,14 @@ const ViewRow: FC<ViewRowProps> = ({ field, value, isLoading, block, doc }) => {
 	}
 
 	const isImage = type === 'image' || type === 'image-array';
+	// A table or a list of rows takes the whole width beside its label, and sits
+	// under the label on a phone, rather than shrinking to its content.
+	const isWide = WIDE_TYPES.includes(type);
 
 	return (
 		<DetailRow
 			label={title}
-			stackOnMobile={isImage}
+			stackOnMobile={isImage || isWide}
 			value={
 				isLoading ? (
 					<SkeletonContent isLoading>
@@ -136,10 +141,11 @@ const ViewRow: FC<ViewRowProps> = ({ field, value, isLoading, block, doc }) => {
 					</SkeletonContent>
 				) : isEmpty && !isImage ? undefined : (
 					<Flex
-						align='center'
+						align={isWide ? 'flex-start' : 'center'}
 						gap={2}
 						minW={0}
-						w={isImage ? { base: 'full', md: 'auto' } : undefined}>
+						flex={isWide ? 1 : undefined}
+						w={isImage ? { base: 'full', md: 'auto' } : isWide ? 'full' : undefined}>
 						{rendered}
 						{copyButton}
 					</Flex>

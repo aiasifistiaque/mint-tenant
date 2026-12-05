@@ -165,8 +165,10 @@ export const SectionRows: FC<{ rows: any[]; dataModel: Sub[]; actions?: (index: 
 									key={f.name}
 									textAlign={NUMERIC.includes(f.type || '') ? 'end' : 'start'}
 									fontVariantNumeric='tabular-nums'
-									maxW='320px'
-									whiteSpace='pre-wrap'>
+									whiteSpace='pre-wrap'
+									// Long unbroken values (a hash, a token, a URL) wrap instead of being cut off.
+									overflowWrap='anywhere'
+									verticalAlign='top'>
 									{subValue(f, r?.[f.name])}
 								</Table.Cell>
 							))}
@@ -210,7 +212,11 @@ export const SectionObject: FC<{ value: any; dataModel: Sub[] }> = ({ value, dat
 					minW='120px'>
 					{f.label || f.name}
 				</Text>
-				<Box>{subValue(f, value?.[f.name])}</Box>
+				<Box
+					minW={0}
+					overflowWrap='anywhere'>
+					{subValue(f, value?.[f.name])}
+				</Box>
 			</Flex>
 		))}
 	</Flex>
