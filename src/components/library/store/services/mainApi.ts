@@ -150,6 +150,7 @@ const tags: string[] = [
 	'tenant-chatbot',
 	'tenant-social-pages',
 	'tenant-chatbot-knowledge',
+	'tenant-chatbot-cloudflare',
 	'tenant-panel-admins',
 	'tenant-panel-theme',
 	'tenant-panel-roles',

@@ -7,6 +7,7 @@ import { API_ORIGIN, projectHref } from '@/components/library/config/lib/constan
 import { useProjectKey } from '@/components/library/tenant/useProjectKey';
 import GuideLink from '@/components/library/tenant/GuideLink';
 import Snippet from '@/app/public-api/_components/Snippet';
+import ChatCloudflare from './ChatCloudflare';
 
 const hint: any = { fontSize: '12.5px', color: 'fg.muted' };
 
@@ -69,7 +70,6 @@ const InstallTab: FC = () => {
 	const [channel, setChannel] = useState<Channel>('website');
 
 	const script = `<script src="${API_ORIGIN}/public/chat.js" data-key="${key}" defer></script>`;
-	const workerUrl = `${API_ORIGIN}/public/edge/mint-chat.js`;
 
 	const website = `// In your website's chat box. visitorId: any id you keep per visitor (6–120 letters, numbers, _ : -)
 const visitorId = localStorage.mintChatId ||= 'v_' + crypto.randomUUID();
@@ -236,38 +236,11 @@ META_PAGE_ACCESS_TOKEN=…         # Messenger → Settings → Generate token (
 						<Text
 							{...hint}
 							mb={3}>
-							If the site’s domain is on Cloudflare, a small Worker in your own Cloudflare account adds the chat to every page and carries it
-							through your own domain (ad blockers leave it alone).
+							If the site’s domain is on Cloudflare, Mint puts a small Worker in your own Cloudflare account that adds the chat to every page and
+							carries it through your own domain (ad blockers leave it alone). You make a token for Mint once; Mint installs the Worker and keeps it
+							up to date.
 						</Text>
-						<Steps
-							items={[
-								<>
-									Cloudflare → <b>Workers &amp; Pages</b> → Create → <b>Start with Hello World</b>, name it <Code>mint-chat</Code>, Deploy.
-								</>,
-								<>
-									<b>Edit code</b>, replace everything with{' '}
-									<a
-										href={workerUrl}
-										target='_blank'
-										rel='noreferrer'
-										style={{ textDecoration: 'underline' }}>
-										the mint-chat Worker
-									</a>{' '}
-									(select all, copy, paste), then Deploy.
-								</>,
-								<>
-									Settings → <b>Variables and Secrets</b> → add <Code>MINT_KEY</Code> = <Code>{key}</Code>.
-								</>,
-								<>
-									Settings → <b>Domains &amp; Routes</b> → add the routes <Code>www.your-site.com/*</Code> and <Code>your-site.com/*</Code>. The
-									domain’s DNS record must be proxied (orange cloud).
-								</>,
-								<>Open your site: the chat button is in the corner.</>,
-							]}
-						/>
-						<Text {...hint}>
-							A page runs one Worker. If the site already uses Mint’s SEO Worker (mint-edge), use the one-line script above instead.
-						</Text>
+						<ChatCloudflare />
 					</Box>
 
 					<Box id='chatbot-website'>

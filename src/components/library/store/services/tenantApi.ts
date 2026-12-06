@@ -1058,6 +1058,32 @@ export type ChatbotSettings = {
 	bubble?: ChatbotBubble;
 	updatedAt?: string;
 };
+/** The mint-chat Worker Mint put into the owner's Cloudflare account (CB-13). Never the token. */
+export type ChatCloudflare = {
+	account: string;
+	zone: string;
+	site: string;
+	script: string;
+	routes: string[];
+	version: string;
+	latest: string;
+	updateAvailable: boolean;
+	tokenEnds: string;
+	installedAt: string | null;
+	updatedAt: string | null;
+	lastCheck: { ok: boolean; message: string; at: string } | null;
+};
+/** What a token opens, before anything changes: `taken` addresses on another Worker; `edge` one is Mint's SEO Worker. */
+export type ChatCloudflarePreview = {
+	site: string;
+	zone: string;
+	zoneActive: boolean;
+	account: string;
+	script: string;
+	routes: string[];
+	taken: { pattern: string; script: string }[];
+	edge: boolean;
+};
 /** chat.js's bubble: shown at all, its colour, which corner, words beside the button, seconds before it opens itself. */
 export type ChatbotBubble = { show: boolean; color: string; position: 'right' | 'left'; label: string; openAfter: number };
 /** The social bot: the chatbot on the project's Facebook Page and Instagram, through its own Meta app. Never the secrets. */
@@ -1647,6 +1673,30 @@ export const tenantApi = mainApi.injectEndpoints({
 		tryChatbot: builder.mutation<ChatbotTryReply, { messages: { role: 'user' | 'assistant'; text: string }[]; draft?: ChatbotInput }>({
 			query: body => ({ url: 'chatbot/try', method: 'POST', body }),
 		}),
+		/* the chat Worker in the owner's Cloudflare account (docs/chatbot CB-13) */
+		getChatCloudflare: builder.query<{ tokenUrl: string; domains: string[]; cloudflare: ChatCloudflare | null }, void>({
+			query: () => 'chatbot/cloudflare',
+			providesTags: ['tenant-chatbot-cloudflare'],
+		}),
+		previewChatCloudflare: builder.mutation<ChatCloudflarePreview, { token: string; address?: string }>({
+			query: body => ({ url: 'chatbot/cloudflare/preview', method: 'POST', body }),
+		}),
+		connectChatCloudflare: builder.mutation<{ cloudflare: ChatCloudflare; check: ChatCloudflare['lastCheck'] }, { token: string; address?: string; replace?: boolean }>({
+			query: body => ({ url: 'chatbot/cloudflare/connect', method: 'POST', body }),
+			invalidatesTags: ['tenant-chatbot-cloudflare', 'history'],
+		}),
+		updateChatCloudflare: builder.mutation<{ cloudflare: ChatCloudflare }, void>({
+			query: () => ({ url: 'chatbot/cloudflare/update', method: 'POST' }),
+			invalidatesTags: ['tenant-chatbot-cloudflare', 'history'],
+		}),
+		checkChatCloudflare: builder.mutation<{ cloudflare: ChatCloudflare; check: ChatCloudflare['lastCheck'] }, void>({
+			query: () => ({ url: 'chatbot/cloudflare/check', method: 'POST' }),
+			invalidatesTags: ['tenant-chatbot-cloudflare'],
+		}),
+		removeChatCloudflare: builder.mutation<{ removed: boolean; note: string }, void>({
+			query: () => ({ url: 'chatbot/cloudflare/remove', method: 'POST' }),
+			invalidatesTags: ['tenant-chatbot-cloudflare', 'history'],
+		}),
 		/* ------------------ a store's commerce panel logins (docs/commerce-panel CP-03) */
 		getPanelAdmins: builder.query<{ doc: PanelAdmin[]; totalDocs: number; roles?: { _id: string; name: string }[]; demo?: DemoLogin | null }, void>({
 			query: () => 'panel-admins',
@@ -1826,6 +1876,12 @@ export const {
 	useGetChatbotKnowledgeQuery,
 	useUploadChatbotDocumentMutation,
 	useTryChatbotMutation,
+	useGetChatCloudflareQuery,
+	usePreviewChatCloudflareMutation,
+	useConnectChatCloudflareMutation,
+	useUpdateChatCloudflareMutation,
+	useCheckChatCloudflareMutation,
+	useRemoveChatCloudflareMutation,
 	useSaveChatbotSocialMutation,
 	useNewChatbotVerifyTokenMutation,
 	useTenantRegisterMutation,
