@@ -1,4 +1,4 @@
-import type { ChatbotInput, ChatbotProvider, ChatbotSettings, ChatbotSource } from '@/components/library/store/services/tenantApi';
+import type { ChatbotBubble, ChatbotInput, ChatbotProvider, ChatbotSettings, ChatbotSource } from '@/components/library/store/services/tenantApi';
 
 /** What the page edits before Save: the saved settings, plus a new key typed in (never the saved one). */
 export type Draft = {
@@ -14,6 +14,7 @@ export type Draft = {
 	dailyLimit: number;
 	sources: ChatbotSource[];
 	websites: string[];
+	bubble: ChatbotBubble;
 	apiKey: string;
 	clearKey: boolean;
 };
@@ -55,6 +56,13 @@ export const fromSettings = (s?: ChatbotSettings | null): Draft => ({
 		records: x.records || [],
 	})),
 	websites: s?.websites || [],
+	bubble: {
+		show: s?.bubble?.show ?? true,
+		color: s?.bubble?.color || '#111111',
+		position: s?.bubble?.position === 'left' ? 'left' : 'right',
+		label: s?.bubble?.label ?? '',
+		openAfter: s?.bubble?.openAfter ?? 0,
+	},
 	apiKey: '',
 	clearKey: false,
 });

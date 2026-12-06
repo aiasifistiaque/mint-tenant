@@ -2,10 +2,10 @@
 
 import { FC, Fragment, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Badge, Box, Button, Checkbox, Flex, Grid, Skeleton, Text, Textarea } from '@chakra-ui/react';
-import { Bot, Copy, Download, Mail, MessageCircle, Phone, User, Users } from 'lucide-react';
+import { Bot, Copy, Download, Mail, MessageCircle, Phone, Send, User, Users } from 'lucide-react';
 import RecordView from '../../view/_components/RecordView';
 import { Dropdown } from '@/components/library/cl';
-import { useGetAllQuery, useGetByIdQuery, useUpdateByIdMutation } from '@/components/library/store/services/commonApi';
+import { useGetAllQuery, useGetByIdQuery, usePostMutation, useUpdateByIdMutation } from '@/components/library/store/services/commonApi';
 import { toaster } from '@/components/ui/toaster';
 
 /**
@@ -305,7 +305,64 @@ const Thread: FC<{ id: string; conv: any }> = ({ id, conv }) => {
 					</Flex>
 				)}
 			</Box>
+			{conv?.channel === 'website' && <TeamReply id={id} />}
 		</Box>
+	);
+};
+
+/**
+ * The team answers a website chat (backend docs/chatbot CB-10): saved as a Team message, so the bot goes quiet in
+ * this chat for the hours on the Chatbot page, and a visitor with the chat open sees it at once (chat.js).
+ * Messenger and Instagram are answered in Meta Business Suite instead.
+ */
+const TeamReply: FC<{ id: string }> = ({ id }) => {
+	const [post, { isLoading }] = usePostMutation();
+	const [text, setText] = useState('');
+	const send = async () => {
+		const said = text.trim();
+		if (!said) return;
+		try {
+			await post({ path: MESSAGES, body: { conversation: id, role: 'staff', text: said } }).unwrap();
+			setText('');
+		} catch (e: any) {
+			toaster.create({ type: 'error', title: e?.data?.message || 'The reply couldn’t be sent.' });
+		}
+	};
+	return (
+		<Flex
+			gap={2}
+			p={3}
+			borderTopWidth='1px'
+			borderColor='border'
+			align='flex-end'>
+			<Box flex={1}>
+				<Textarea
+					size='sm'
+					rows={2}
+					value={text}
+					maxLength={8000}
+					placeholder='Reply as your team — the visitor sees it in the website chat'
+					onChange={e => setText(e.target.value)}
+					onKeyDown={e => {
+						if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send();
+					}}
+				/>
+				<Text
+					fontSize='11px'
+					color='fg.muted'
+					mt={1}>
+					The bot stays quiet in this chat for a while after you write (Chatbot → Behaviour). ⌘/Ctrl + Enter sends.
+				</Text>
+			</Box>
+			<Button
+				size='sm'
+				loading={isLoading}
+				disabled={!text.trim()}
+				onClick={send}>
+				<Send size={14} />
+				Send
+			</Button>
+		</Flex>
 	);
 };
 

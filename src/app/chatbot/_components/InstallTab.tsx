@@ -61,6 +61,9 @@ const InstallTab: FC = () => {
 	const api = `${API_ORIGIN}/public/api`;
 	const [channel, setChannel] = useState<Channel>('website');
 
+	const script = `<script src="${API_ORIGIN}/public/chat.js" data-key="${key}" defer></script>`;
+	const workerUrl = `${API_ORIGIN}/public/edge/mint-chat.js`;
+
 	const website = `// In your website's chat box. visitorId: any id you keep per visitor (6–120 letters, numbers, _ : -)
 const visitorId = localStorage.mintChatId ||= 'v_' + crypto.randomUUID();
 
@@ -197,19 +200,83 @@ META_PAGE_ACCESS_TOKEN=…         # Messenger → Settings → Generate token (
 			</Flex>
 
 			{channel === 'website' && (
-				<Box id='chatbot-website'>
-					<Heading>On your website</Heading>
-					<Text
-						{...hint}
-						mb={3}>
-						Your site’s chat box sends each message here and shows the reply. Browsers are let in only from the domains on Site setup →
-						Domains (and localhost), and each visitor can send 20 messages every 10 minutes.
-					</Text>
-					<Snippet
-						label='Website'
-						code={website}
-					/>
-				</Box>
+				<Flex
+					direction='column'
+					gap={6}>
+					<Box id='chatbot-script'>
+						<Heading>Add the chat button — one line</Heading>
+						<Text
+							{...hint}
+							mb={3}>
+							Paste this just before <Code>&lt;/body&gt;</Code> on every page (WordPress: a header/footer plugin; Webflow, Wix, Shopify: custom
+							code in the footer). A chat button appears in the corner — its colour and words are on Behaviour → Chat button. Answers come over
+							a live connection, so a slow AI is never cut off, and your team’s replies from a conversation’s page show up at once.
+						</Text>
+						<Snippet
+							label='Chat script'
+							code={script}
+						/>
+						<Text
+							{...hint}
+							mt={2}>
+							Your own “Chat with us” link can open it: <Code>window.MintChat.open()</Code>. Add <Code>data-open</Code> to the tag to open it
+							straight away (a Contact page).
+						</Text>
+					</Box>
+
+					<Box id='chatbot-cloudflare'>
+						<Heading>Or through Cloudflare — no change to the site</Heading>
+						<Text
+							{...hint}
+							mb={3}>
+							If the site’s domain is on Cloudflare, a small Worker in your own Cloudflare account adds the chat to every page and carries it
+							through your own domain (ad blockers leave it alone).
+						</Text>
+						<Steps
+							items={[
+								<>
+									Cloudflare → <b>Workers &amp; Pages</b> → Create → <b>Start with Hello World</b>, name it <Code>mint-chat</Code>, Deploy.
+								</>,
+								<>
+									<b>Edit code</b>, replace everything with{' '}
+									<a
+										href={workerUrl}
+										target='_blank'
+										rel='noreferrer'
+										style={{ textDecoration: 'underline' }}>
+										the mint-chat Worker
+									</a>{' '}
+									(select all, copy, paste), then Deploy.
+								</>,
+								<>
+									Settings → <b>Variables and Secrets</b> → add <Code>MINT_KEY</Code> = <Code>{key}</Code>.
+								</>,
+								<>
+									Settings → <b>Domains &amp; Routes</b> → add the routes <Code>www.your-site.com/*</Code> and <Code>your-site.com/*</Code>. The
+									domain’s DNS record must be proxied (orange cloud).
+								</>,
+								<>Open your site: the chat button is in the corner.</>,
+							]}
+						/>
+						<Text {...hint}>
+							A page runs one Worker. If the site already uses Mint’s SEO Worker (mint-edge), use the one-line script above instead.
+						</Text>
+					</Box>
+
+					<Box id='chatbot-website'>
+						<Heading>Or your own chat box</Heading>
+						<Text
+							{...hint}
+							mb={3}>
+							Your site’s chat box sends each message here and shows the reply. Browsers are let in only from the domains on Site setup →
+							Domains (and localhost), and each visitor can send 20 messages every 10 minutes.
+						</Text>
+						<Snippet
+							label='Website'
+							code={website}
+						/>
+					</Box>
+				</Flex>
 			)}
 
 			{channel === 'facebook' && (

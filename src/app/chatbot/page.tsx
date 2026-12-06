@@ -274,8 +274,157 @@ const BehaviourTab: FC<{ draft: Draft; set: (p: Partial<Draft>) => void }> = ({ 
 				/>
 			</Row>
 		</Grid>
+		<BubbleSection
+			draft={draft}
+			set={set}
+		/>
 	</Flex>
 );
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+
+/** Black or white, whichever reads on the colour (as chat.js picks it). */
+const inkOn = (hex: string) => {
+	const c = parseInt(hex.slice(1), 16);
+	return 0.299 * ((c >> 16) & 255) + 0.587 * ((c >> 8) & 255) + 0.114 * (c & 255) > 160 ? '#111111' : '#ffffff';
+};
+
+/** The chat button chat.js draws on a website (backend docs/chatbot CB-09), with a preview of it. */
+const BubbleSection: FC<{ draft: Draft; set: (p: Partial<Draft>) => void }> = ({ draft, set }) => {
+	const b = draft.bubble;
+	const put = (patch: Partial<Draft['bubble']>) => set({ bubble: { ...b, ...patch } });
+	const [hex, setHex] = useState(b.color);
+	useEffect(() => setHex(b.color), [b.color]);
+	const color = HEX.test(b.color) ? b.color : '#111111';
+	return (
+		<Box
+			id='chatbot-bubble'
+			borderTopWidth='1px'
+			pt={5}>
+			<Flex
+				direction='column'
+				gap={4}>
+				<Toggle
+					title='Chat button on your website'
+					hint='The round button chat.js draws in a corner of every page (Install → Script or Cloudflare). Off: the script draws nothing.'
+					checked={b.show}
+					onChange={show => put({ show })}
+				/>
+				{b.show && (
+					<Grid
+						templateColumns={{ base: '1fr', md: '1fr 1fr 1fr' }}
+						gap={4}>
+						<Row
+							title='Colour'
+							hint='The button, the header and your visitor’s messages.'>
+							<Flex
+								gap={2}
+								align='center'>
+								<input
+									type='color'
+									aria-label='Pick the colour'
+									value={color}
+									onChange={e => put({ color: e.target.value })}
+									style={{ width: 36, height: 32, border: 0, padding: 0, background: 'transparent', cursor: 'pointer' }}
+								/>
+								<Input
+									size='sm'
+									fontFamily='mono'
+									value={hex}
+									maxLength={7}
+									onChange={e => {
+										const v = e.target.value.trim();
+										setHex(v);
+										if (HEX.test(v)) put({ color: v.toLowerCase() });
+									}}
+								/>
+							</Flex>
+						</Row>
+						<Row
+							title='Corner'
+							hint='Where on the page it sits.'>
+							<Dropdown
+								size='sm'
+								value={b.position}
+								items={[
+									{ value: 'right', label: 'Bottom right' },
+									{ value: 'left', label: 'Bottom left' },
+								]}
+								onChange={v => put({ position: v === 'left' ? 'left' : 'right' })}
+							/>
+						</Row>
+						<Row
+							title='Opens by itself after'
+							hint='Seconds on the first visit; 0 = only when clicked.'>
+							<Input
+								size='sm'
+								type='number'
+								min={0}
+								max={600}
+								value={b.openAfter}
+								onChange={e => put({ openAfter: Math.min(600, Math.max(0, Math.round(Number(e.target.value) || 0))) })}
+							/>
+						</Row>
+						<Row
+							title='Words on the button'
+							hint='Empty: the round button alone.'>
+							<Input
+								size='sm'
+								value={b.label}
+								maxLength={40}
+								placeholder='Chat with us'
+								onChange={e => put({ label: e.target.value })}
+							/>
+						</Row>
+						<Box gridColumn={{ md: 'span 2' }}>
+							<Text
+								{...label}
+								mb={2}>
+								Preview
+							</Text>
+							<Flex
+								h='96px'
+								borderWidth='1px'
+								borderRadius='md'
+								bg='bg.muted'
+								align='flex-end'
+								justify={b.position === 'left' ? 'flex-start' : 'flex-end'}
+								p={3}>
+								<Flex
+									as='span'
+									align='center'
+									gap={2}
+									h='48px'
+									minW='48px'
+									px={b.label ? 4 : 0}
+									justify='center'
+									borderRadius='full'
+									boxShadow='md'
+									fontSize='14px'
+									fontWeight='600'
+									style={{ background: color, color: inkOn(color) }}>
+									<svg
+										viewBox='0 0 24 24'
+										width='22'
+										height='22'
+										fill='none'
+										stroke='currentColor'
+										strokeWidth='2'
+										strokeLinecap='round'
+										strokeLinejoin='round'
+										aria-hidden='true'>
+										<path d='M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z' />
+									</svg>
+									{b.label}
+								</Flex>
+							</Flex>
+						</Box>
+					</Grid>
+				)}
+			</Flex>
+		</Box>
+	);
+};
 
 function Chatbot() {
 	const router = useRouter();
