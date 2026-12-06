@@ -304,6 +304,9 @@ const BubbleSection: FC<{ draft: Draft; set: (p: Partial<Draft>) => void }> = ({
 			<Flex
 				direction='column'
 				gap={4}>
+				<Flex justify='flex-end'>
+					<GuideLink section='chatbot-bubble' />
+				</Flex>
 				<Toggle
 					title='Chat button on your website'
 					hint='The round button chat.js draws in a corner of every page (Install → Script or Cloudflare). Off: the script draws nothing.'

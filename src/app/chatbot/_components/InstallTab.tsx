@@ -19,13 +19,20 @@ const CHANNELS: { id: Channel; label: string }[] = [
 	{ id: 'other', label: 'WhatsApp & others' },
 ];
 
-const Heading: FC<{ children: ReactNode }> = ({ children }) => (
-	<Text
-		fontSize='13px'
-		fontWeight='600'
+/** A part's heading; `guide` adds "How this works ↗" to that section of the guide. */
+const Heading: FC<{ children: ReactNode; guide?: string }> = ({ children, guide }) => (
+	<Flex
+		align='center'
+		justify='space-between'
+		gap={3}
 		mb={1}>
-		{children}
-	</Text>
+		<Text
+			fontSize='13px'
+			fontWeight='600'>
+			{children}
+		</Text>
+		{guide && <GuideLink section={guide} />}
+	</Flex>
 );
 
 /** A numbered list of setup steps. */
@@ -204,7 +211,7 @@ META_PAGE_ACCESS_TOKEN=…         # Messenger → Settings → Generate token (
 					direction='column'
 					gap={6}>
 					<Box id='chatbot-script'>
-						<Heading>Add the chat button — one line</Heading>
+						<Heading guide='chatbot-script'>Add the chat button — one line</Heading>
 						<Text
 							{...hint}
 							mb={3}>
@@ -225,7 +232,7 @@ META_PAGE_ACCESS_TOKEN=…         # Messenger → Settings → Generate token (
 					</Box>
 
 					<Box id='chatbot-cloudflare'>
-						<Heading>Or through Cloudflare — no change to the site</Heading>
+						<Heading guide='chatbot-cloudflare'>Or through Cloudflare — no change to the site</Heading>
 						<Text
 							{...hint}
 							mb={3}>
@@ -264,7 +271,7 @@ META_PAGE_ACCESS_TOKEN=…         # Messenger → Settings → Generate token (
 					</Box>
 
 					<Box id='chatbot-website'>
-						<Heading>Or your own chat box</Heading>
+						<Heading guide='chatbot-website'>Or your own chat box</Heading>
 						<Text
 							{...hint}
 							mb={3}>

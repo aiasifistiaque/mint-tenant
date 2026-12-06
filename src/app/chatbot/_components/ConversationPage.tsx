@@ -5,6 +5,7 @@ import { Badge, Box, Button, Checkbox, Flex, Grid, Skeleton, Text, Textarea } fr
 import { Bot, Copy, Download, Mail, MessageCircle, Phone, Send, User, Users } from 'lucide-react';
 import RecordView from '../../view/_components/RecordView';
 import { Dropdown } from '@/components/library/cl';
+import GuideLink from '@/components/library/tenant/GuideLink';
 import { useGetAllQuery, useGetByIdQuery, usePostMutation, useUpdateByIdMutation } from '@/components/library/store/services/commonApi';
 import { toaster } from '@/components/ui/toaster';
 
@@ -347,12 +348,18 @@ const TeamReply: FC<{ id: string }> = ({ id }) => {
 						if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send();
 					}}
 				/>
-				<Text
-					fontSize='11px'
-					color='fg.muted'
+				<Flex
+					align='center'
+					justify='space-between'
+					gap={3}
 					mt={1}>
-					The bot stays quiet in this chat for a while after you write (Chatbot → Behaviour). ⌘/Ctrl + Enter sends.
-				</Text>
+					<Text
+						fontSize='11px'
+						color='fg.muted'>
+						The bot stays quiet in this chat for a while after you write (Chatbot → Behaviour). ⌘/Ctrl + Enter sends.
+					</Text>
+					<GuideLink section='chatbot-leads' />
+				</Flex>
 			</Box>
 			<Button
 				size='sm'
