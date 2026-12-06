@@ -31,8 +31,10 @@ export const useWorkspace = ({ skip = false }: { skip?: boolean } = {}) => {
 		can: (key: string) => can(permissions, key),
 		projects,
 		project,
+		/** The address is one a project had before (backend docs/spaces SP-07): that project, now at its new one. */
+		movedProject: (!!slug && !project && projects.find(p => p.previousSlugs?.includes(slug))) || null,
 		/** The address names a project this account can't see (deleted, archived, another organization). */
-		staleProject: !!slug && !!self && !project,
+		staleProject: !!slug && !!self && !project && !projects.some(p => p.previousSlugs?.includes(slug)),
 		/** …and the organization it's in, when it's one of this account's others (WO-47). */
 		projectElsewhere: (!!slug && !!self && !project && organizations.find(o => o._id !== self?.organization?._id && o.projects?.some(p => p.publicSlug === slug))) || null,
 	};

@@ -17,14 +17,15 @@ import { useWorkspace } from './useWorkspace';
  *   organizations switches to that organization (WO-47); one it can't see at
  *   all sends it to its projects; one it can see becomes the browser's last project
  *   whenever this tab is in front, so a link that names no project
- *   (/dashboard) opens this tab's (src/proxy.ts).
+ *   (/dashboard) opens this tab's (src/proxy.ts);
+ * - an address a project had before (SP-07) opens the same page at its new one.
  */
 const PanelGuard = () => {
 	const pathname = usePathname() || '/';
 	const router = useRouter();
 	const first = pathname.split('/')[1] || '';
 	// Signed-out pages (the landing page, sign-in, the public guides) have no account to read.
-	const { staleProject, projectElsewhere } = useWorkspace({ skip: !first || first === 'auth' || first === 'user-docs' || !IS_TENANT_PANEL });
+	const { staleProject, projectElsewhere, movedProject } = useWorkspace({ skip: !first || first === 'auth' || first === 'user-docs' || !IS_TENANT_PANEL });
 	const dispatch = useAppDispatch();
 	const [switchOrg] = useSwitchOrganizationMutation();
 
@@ -32,6 +33,14 @@ const PanelGuard = () => {
 		if (IS_TENANT_PANEL && first === 'docs') router.replace(docsPath(`${pathname}${window.location.hash}`));
 		else if (IS_TENANT_PANEL ? ADMIN_ONLY_PAGES.has(first) : TENANT_ONLY_PAGES.has(first)) router.replace(HOME);
 	}, [first]);
+
+	// An old link to a project whose address changed (backend docs/spaces SP-07): the same page at its new address.
+	useEffect(() => {
+		if (!IS_TENANT_PANEL || !movedProject) return;
+		const [, , ...rest] = window.location.pathname.split('/');
+		rememberProject(movedProject.publicSlug);
+		window.location.replace(`/${[movedProject.publicSlug, ...rest].join('/')}${window.location.search}${window.location.hash}`);
+	}, [movedProject?.publicSlug]);
 
 	useEffect(() => {
 		if (!IS_TENANT_PANEL || !staleProject) return;

@@ -12,10 +12,10 @@ import { ACCOUNTING_URL, KIND_TONE, SEO_URL, StartFrom, TYPES, domainList, helpe
 import { TONES, TONE_ORDER } from '@/theme/tones';
 
 /** Where every project's own address lives (backend docs/spaces): <address>.mintapp.dev. */
-const SPACE_DOMAIN = (process.env.NEXT_PUBLIC_SPACE_DOMAIN || 'mintapp.dev').toLowerCase();
+export const SPACE_DOMAIN = (process.env.NEXT_PUBLIC_SPACE_DOMAIN || 'mintapp.dev').toLowerCase();
 
 /** An address as it's typed: "Thinkcrypt Website" → "thinkcrypt-website" (the backend cleans it the same way). */
-const cleanAddress = (v: string) =>
+export const cleanAddress = (v: string) =>
 	v
 		.toLowerCase()
 		.normalize('NFKD')
@@ -109,7 +109,7 @@ const StepBar: FC<{ step: number; reached: number; onPick: (i: number) => void }
 );
 
 /** The address field: the name before .mintapp.dev, checked as it's typed. */
-const AddressField: FC<{ value: string; onChange: (v: string) => void; check?: ProjectAddressCheck; checking: boolean; noCheck?: boolean }> = ({ value, onChange, check, checking, noCheck }) => {
+export const AddressField: FC<{ value: string; onChange: (v: string) => void; check?: ProjectAddressCheck; checking: boolean; noCheck?: boolean }> = ({ value, onChange, check, checking, noCheck }) => {
 	const current = check && check.address === value;
 	return (
 		<Field.Root

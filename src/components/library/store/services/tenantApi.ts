@@ -75,6 +75,11 @@ export type TenantProject = {
 	publicSlug: string;
 	/** Its own address, where its panel logins sign in (backend docs/spaces): https://<publicSlug>.mintapp.dev, or null. */
 	spaceUrl?: string | null;
+	/** Addresses it had before (backend docs/spaces SP-07): old links to them still lead here. */
+	previousSlugs?: string[];
+	/** When its address last changed, and when it may change next (once a month); none when it may now. */
+	addressChangedAt?: string;
+	nextAddressChangeAt?: string;
 	type: ProjectType;
 	/** A website's edition (backend docs/seo-panel D1): `seo` = an existing site connected to Mint SEO. */
 	edition?: 'seo';
@@ -1049,8 +1054,12 @@ export type ChatbotSettings = {
 	sources: ChatbotSource[];
 	/** Websites the bot reads, every page in their sitemaps (CB-06). */
 	websites?: string[];
+	/** The chat bubble chat.js draws on a website (CB-09). */
+	bubble?: ChatbotBubble;
 	updatedAt?: string;
 };
+/** chat.js's bubble: shown at all, its colour, which corner, words beside the button, seconds before it opens itself. */
+export type ChatbotBubble = { show: boolean; color: string; position: 'right' | 'left'; label: string; openAfter: number };
 /** The social bot: the chatbot on the project's Facebook Page and Instagram, through its own Meta app. Never the secrets. */
 export type ChatbotSocial = {
 	webhookUrl: string;
@@ -1249,12 +1258,21 @@ export const tenantApi = mainApi.injectEndpoints({
 			invalidatesTags: ['tenant-projects', 'self', 'tenant-org'],
 		}),
 		/** Is this address free for a new project (backend docs/spaces SP-01)? Asked as it's typed. */
-		checkProjectAddress: builder.query<ProjectAddressCheck, string>({
-			query: value => `projects/address?value=${encodeURIComponent(value)}`,
+		checkProjectAddress: builder.query<ProjectAddressCheck, string | { value: string; project?: string }>({
+			// `project`: changing that project's address (SP-07) — its own addresses count as free.
+			query: arg => {
+				const { value, project } = typeof arg === 'string' ? { value: arg, project: undefined } : arg;
+				return `projects/address?value=${encodeURIComponent(value)}${project ? `&project=${encodeURIComponent(project)}` : ''}`;
+			},
 			keepUnusedDataFor: 5,
 		}),
 		updateProject: builder.mutation<TenantProject, { id: string } & Partial<Omit<TenantProject, '_id'>>>({
 			query: ({ id, ...body }) => ({ url: `projects/${id}`, method: 'PUT', body }),
+			invalidatesTags: ['tenant-projects', 'self', 'tenant-org'],
+		}),
+		/** A new address for the project (backend docs/spaces SP-07): its panel addresses and <address>.mintapp.dev move. Once a month. */
+		changeProjectAddress: builder.mutation<TenantProject, { id: string; address: string }>({
+			query: ({ id, address }) => ({ url: `projects/${id}/address`, method: 'PUT', body: { address } }),
 			invalidatesTags: ['tenant-projects', 'self', 'tenant-org'],
 		}),
 		/** Pin a project to the top of your own board, or unpin it (WO-57). */
@@ -1919,6 +1937,7 @@ export const {
 	useCreateProjectMutation,
 	useLazyCheckProjectAddressQuery,
 	useUpdateProjectMutation,
+	useChangeProjectAddressMutation,
 	usePinProjectMutation,
 	useDeleteProjectMutation,
 	useGetAnalyticsSummaryQuery,
