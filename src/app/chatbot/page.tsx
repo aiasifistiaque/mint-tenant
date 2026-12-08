@@ -17,6 +17,7 @@ import DemoChat from './_components/DemoChat';
 import KnowledgeTab from './_components/KnowledgeTab';
 import InstallTab from './_components/InstallTab';
 import VoiceTab from './_components/VoiceTab';
+import { FONTS, ICONS, RADII } from './_components/bubbleStyle';
 
 /**
  * The project's AI chatbot (backend docs/chatbot): the AI and its key, how it behaves, what it knows, how a
@@ -197,7 +198,7 @@ const BehaviourTab: FC<{ draft: Draft; set: (p: Partial<Draft>) => void }> = ({ 
 			gap={4}>
 			<Row
 				title='Name'
-				hint='Its name. It speaks as this person: name it Doe and it says “Hello, my name is Doe…”. Left empty it is Hades.'>
+				hint='Its name. It speaks as this person: name it Doe and it says “Hi there, welcome! I'm Doe…”. Left empty it is Hades.'>
 				<Input
 					size='sm'
 					value={draft.name}
@@ -212,7 +213,7 @@ const BehaviourTab: FC<{ draft: Draft; set: (p: Partial<Draft>) => void }> = ({ 
 					size='sm'
 					value={draft.greeting}
 					maxLength={500}
-					placeholder='Hello, my name is Hades. I can answer your questions…'
+					placeholder='Hi there, welcome! I’m Hades 😊 What are you looking for today?'
 					onChange={e => set({ greeting: e.target.value })}
 				/>
 			</Row>
@@ -381,6 +382,36 @@ const BubbleSection: FC<{ draft: Draft; set: (p: Partial<Draft>) => void }> = ({
 								onChange={e => put({ label: e.target.value })}
 							/>
 						</Row>
+						<Row
+							title='Icon'
+							hint='The picture on the button.'>
+							<Dropdown
+								size='sm'
+								value={b.icon || 'default'}
+								items={ICONS.map(i => ({ value: i.value || 'default', label: i.label }))}
+								onChange={v => put({ icon: (v === 'default' ? '' : v) as Draft['bubble']['icon'] })}
+							/>
+						</Row>
+						<Row
+							title='Font'
+							hint='The typeface inside the chat.'>
+							<Dropdown
+								size='sm'
+								value={b.font || 'default'}
+								items={FONTS.map(f => ({ value: f.value || 'default', label: f.label }))}
+								onChange={v => put({ font: (v === 'default' ? '' : v) as Draft['bubble']['font'] })}
+							/>
+						</Row>
+						<Row
+							title='Corners'
+							hint='How round the chat box, button, messages and fields are.'>
+							<Dropdown
+								size='sm'
+								value={b.radius}
+								items={RADII.map(r => ({ value: r.value, label: r.label }))}
+								onChange={v => put({ radius: v as Draft['bubble']['radius'] })}
+							/>
+						</Row>
 						<Box gridColumn={{ md: 'span 2' }}>
 							<Text
 								{...label}
@@ -403,11 +434,10 @@ const BubbleSection: FC<{ draft: Draft; set: (p: Partial<Draft>) => void }> = ({
 									minW='48px'
 									px={b.label ? 4 : 0}
 									justify='center'
-									borderRadius='full'
 									boxShadow='md'
 									fontSize='14px'
 									fontWeight='600'
-									style={{ background: color, color: inkOn(color) }}>
+									style={{ background: color, color: inkOn(color), borderRadius: RADII.find(r => r.value === b.radius)?.button ?? 0, fontFamily: FONTS.find(f => f.value === b.font)?.css }}>
 									<svg
 										viewBox='0 0 24 24'
 										width='22'
@@ -418,7 +448,7 @@ const BubbleSection: FC<{ draft: Draft; set: (p: Partial<Draft>) => void }> = ({
 										strokeLinecap='round'
 										strokeLinejoin='round'
 										aria-hidden='true'>
-										<path d='M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z' />
+										<g dangerouslySetInnerHTML={{ __html: (ICONS.find(i => i.value === b.icon) || ICONS[0]).svg }} />
 									</svg>
 									{b.label}
 								</Flex>

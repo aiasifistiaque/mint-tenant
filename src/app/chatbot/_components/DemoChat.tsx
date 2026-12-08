@@ -180,7 +180,7 @@ const DemoChat: FC<{ draft: Draft; hasKey: boolean; voice?: ChatbotVoice }> = ({
 						name={draft.name || 'Hades'}>
 						{draft.greeting.trim()
 							? draft.greeting.replace(/\{name\}/gi, draft.name || 'Hades')
-							: `Hello, my name is ${draft.name || 'Hades'}. I can answer your questions, help you find what you need and bring in the team when you'd like a person. How can I help?`}
+							: `Hi there, welcome! I'm ${draft.name || 'Hades'} 😊 I'd love to help you find exactly what you need. What are you looking for today?`}
 					</Bubble>
 					{messages.map((m, i) => (
 						<Box key={i}>

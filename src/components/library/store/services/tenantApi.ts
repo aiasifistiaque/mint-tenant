@@ -1085,7 +1085,10 @@ export type ChatCloudflarePreview = {
 	edge: boolean;
 };
 /** chat.js's bubble: shown at all, its colour, which corner, words beside the button, seconds before it opens itself. */
-export type ChatbotBubble = { show: boolean; color: string; position: 'right' | 'left'; label: string; openAfter: number };
+export type ChatbotBubbleIcon = '' | 'hades' | 'bubble' | 'round' | 'dots' | 'sparkle' | 'headset' | 'smile' | 'help';
+export type ChatbotBubbleFont = '' | 'system' | 'serif' | 'rounded' | 'mono';
+export type ChatbotBubbleRadius = 'square' | 'slight' | 'rounded' | 'pill';
+export type ChatbotBubble = { show: boolean; color: string; position: 'right' | 'left'; label: string; openAfter: number; icon: ChatbotBubbleIcon; font: ChatbotBubbleFont; radius: ChatbotBubbleRadius };
 /** The social bot: the chatbot on the project's Facebook Page and Instagram, through its own Meta app. Never the secrets. */
 export type ChatbotSocial = {
 	webhookUrl: string;
