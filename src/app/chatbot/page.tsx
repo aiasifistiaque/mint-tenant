@@ -16,6 +16,7 @@ import { MODEL_HINT, PROVIDERS, fromSettings, needsKey, same, toInput, type Draf
 import DemoChat from './_components/DemoChat';
 import KnowledgeTab from './_components/KnowledgeTab';
 import InstallTab from './_components/InstallTab';
+import VoiceTab from './_components/VoiceTab';
 
 /**
  * The project's AI chatbot (backend docs/chatbot): the AI and its key, how it behaves, what it knows, how a
@@ -27,6 +28,7 @@ const TABS = [
 	{ value: 'ai', label: 'AI & key' },
 	{ value: 'behaviour', label: 'Behaviour' },
 	{ value: 'knowledge', label: 'Knowledge' },
+	{ value: 'voice', label: 'Voice' },
 	{ value: 'install', label: 'Install' },
 ];
 
@@ -544,6 +546,9 @@ function Chatbot() {
 									draft={draft}
 									set={set}
 								/>
+							</Tabs.Content>
+							<Tabs.Content value='voice'>
+								<VoiceTab data={data} />
 							</Tabs.Content>
 							<Tabs.Content value='install'>
 								<InstallTab />

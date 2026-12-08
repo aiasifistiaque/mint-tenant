@@ -1129,10 +1129,27 @@ export type SocialPending = {
 	pages: { id: string; name: string; picture: string; igId: string; igUsername: string; connected: '' | 'here' | 'elsewhere'; elsewhere?: string }[];
 };
 
+/** The voice agent's state (backend docs/voice): the switch, the two pickers, each provider's key status (never the key). */
+export type VoiceProvider = 'openai' | 'elevenlabs' | 'deepgram' | 'groq' | 'google' | 'azure' | 'cartesia' | 'assemblyai';
+export type ChatbotVoice = {
+	on: boolean;
+	hear: { provider: '' | 'browser' | VoiceProvider; model: string; language: string };
+	speak: { provider: '' | 'browser' | VoiceProvider; model: string; voice: string; voiceName: string };
+	dailyMinutes: number;
+	keys: Partial<Record<VoiceProvider, { last4: string; region: string; ok: boolean; checkedAt: string | null; error: string }>>;
+	can: Record<string, { hear: boolean; speak: boolean }>;
+	ready: boolean;
+	roles: { hear: boolean; speak: boolean };
+};
+export type ChatbotVoiceInput = { on?: boolean; hear?: Partial<ChatbotVoice['hear']>; speak?: Partial<ChatbotVoice['speak']>; dailyMinutes?: number };
+export type VoiceChoice = { id: string; name: string; label?: string; lang?: string };
+
 export type ChatbotView = {
 	locked: boolean;
 	settings: ChatbotSettings | null;
 	social: ChatbotSocial | null;
+	/** Absent until the backend with the voice agent is deployed. */
+	voice?: ChatbotVoice;
 	models: { conversations: boolean; messages: boolean; knowledge: boolean };
 	counts: { conversations: number; leads: number; articles: number } | null;
 	choices: { providers: ChatbotProvider[]; models: Record<string, { value: string; label: string }[]> };
@@ -1618,6 +1635,35 @@ export const tenantApi = mainApi.injectEndpoints({
 			query: body => ({ url: 'chatbot', method: 'PUT', body }),
 			invalidatesTags: ['tenant-chatbot', 'tenant-chatbot-knowledge', 'history', '/sidebar/crm/server', 'sidebaritems', 'sidebarcategories'],
 		}),
+		/* ------------------------ the voice agent (backend docs/voice) */
+		saveChatbotVoice: builder.mutation<{ voice: ChatbotVoice }, ChatbotVoiceInput>({
+			query: body => ({ url: 'chatbot/voice', method: 'PUT', body }),
+			invalidatesTags: ['tenant-chatbot', 'history'],
+		}),
+		saveVoiceKey: builder.mutation<{ voice: ChatbotVoice }, { provider: VoiceProvider; key: string; region?: string }>({
+			query: ({ provider, ...body }) => ({ url: `chatbot/voice/keys/${provider}`, method: 'POST', body }),
+			invalidatesTags: ['tenant-chatbot', 'history'],
+		}),
+		removeVoiceKey: builder.mutation<{ voice: ChatbotVoice }, VoiceProvider>({
+			query: provider => ({ url: `chatbot/voice/keys/${provider}`, method: 'DELETE' }),
+			invalidatesTags: ['tenant-chatbot', 'history'],
+		}),
+		getVoiceChoices: builder.query<{ doc: VoiceChoice[] }, { provider: VoiceProvider; language?: string }>({
+			query: ({ provider, language }) => `chatbot/voice/voices/${provider}${language ? `?language=${encodeURIComponent(language)}` : ''}`,
+		}),
+		/** A sample of the picked voice: the audio comes back as an object URL to play. */
+		previewVoice: builder.mutation<string, { text?: string }>({
+			query: body => ({
+				url: 'chatbot/voice/preview',
+				method: 'POST',
+				body,
+				responseHandler: async (r: Response) => (r.ok ? window.URL.createObjectURL(await r.blob()) : r.json().catch(() => ({ message: 'No sample — try again.' }))),
+			}),
+		}),
+		/** A recording (16 kHz mono WAV) turned into text with the Hearing provider. */
+		hearVoice: builder.mutation<{ text: string }, Blob>({
+			query: body => ({ url: 'chatbot/voice/hear', method: 'POST', body, headers: { 'content-type': 'audio/wav' } }),
+		}),
 		saveChatbotSocial: builder.mutation<{ social: ChatbotSocial; subscribed: { ok: boolean; error?: string } | null }, ChatbotSocialInput>({
 			query: body => ({ url: 'chatbot/meta', method: 'PUT', body }),
 			invalidatesTags: ['tenant-chatbot', 'history'],
@@ -1871,6 +1917,12 @@ export const {
 	useUpdateSocialPageMutation,
 	useDisconnectSocialPageMutation,
 	useSaveChatbotMutation,
+	useSaveChatbotVoiceMutation,
+	useSaveVoiceKeyMutation,
+	useRemoveVoiceKeyMutation,
+	useGetVoiceChoicesQuery,
+	usePreviewVoiceMutation,
+	useHearVoiceMutation,
 	useGetChatbotSourcesQuery,
 	useGetChatbotSourceRecordsQuery,
 	useGetChatbotKnowledgeQuery,
