@@ -149,6 +149,7 @@ const tags: string[] = [
 	'tenant-mail-accounts',
 	'tenant-chatbot',
 	'tenant-social-pages',
+	'tenant-wa-numbers',
 	'tenant-chatbot-knowledge',
 	'tenant-chatbot-cloudflare',
 	'tenant-panel-admins',

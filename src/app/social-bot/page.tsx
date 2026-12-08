@@ -1,16 +1,18 @@
 'use client';
 
-import { FC, ReactNode, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import NextLink from 'next/link';
-import { Badge, Box, Button, Field, Flex, Grid, Input, Link, Skeleton, Switch, Text, Textarea } from '@chakra-ui/react';
-import { ExternalLink, RefreshCw } from 'lucide-react';
+import { Badge, Box, Button, Field, Flex, Grid, Input, Skeleton, Tabs, Text, Textarea } from '@chakra-ui/react';
+import { Facebook, MessageCircle, RefreshCw } from 'lucide-react';
 import { Layout } from '@/components/library';
-import { CopyValue, EmptyState, PageHeader, Panel, StatusDot } from '@/components/library/cl';
+import { EmptyState, PageHeader, Panel, StatusDot } from '@/components/library/cl';
 import { HOME, projectHref } from '@/components/library/config/lib/constants/panel';
 import { useWorkspace } from '@/components/library/tenant';
 import GuideLink from '@/components/library/tenant/GuideLink';
 import { PasswordInput } from '@/components/ui/password-input';
 import ConnectFacebook from './_components/ConnectFacebook';
+import WhatsAppTab from './_components/WhatsAppTab';
+import { Code, Ext, label, help, META_APPS, Paste, Step, Toggle, when } from './_components/parts';
 import { toaster } from '@/components/ui/toaster';
 import {
 	useGetChatbotQuery,
@@ -26,129 +28,13 @@ import {
  * project's own. The page walks through the Meta side step by step, gives the webhook address and verify token to
  * paste, and keeps the App ID, App secret and Page token. Same bot, same knowledge and limits as the Chatbot page.
  *
+ * Two tabs: Facebook & Instagram, and WhatsApp (backend docs/social-connect/WHATSAPP.md — Connect WhatsApp through
+ * Embedded Signup, or the project's own app). ?tab=whatsapp opens the second.
+ *
  * Connect Facebook (backend docs/social-connect MB-06) comes first: the project's Pages through Mint's own Meta app,
  * no app of their own. The own-app steps sit under "Use my own Meta app" (D11), open when they're already set up.
  */
 
-const label: any = { fontSize: '13px', fontWeight: '600', m: 0 };
-const help: any = { fontSize: '12px', color: 'fg.muted' };
-const META_APPS = 'https://developers.facebook.com/apps';
-
-const Ext: FC<{ href: string; children: ReactNode }> = ({ href, children }) => (
-	<Link
-		href={href}
-		target='_blank'
-		rel='noopener noreferrer'
-		textDecoration='underline'
-		textUnderlineOffset='2px'>
-		{children}
-		<ExternalLink size={11} />
-	</Link>
-);
-
-const Code: FC<{ children: ReactNode }> = ({ children }) => (
-	<Box
-		as='code'
-		fontFamily='mono'
-		fontSize='12px'
-		bg='bg.muted'
-		px={1}
-		borderRadius='sm'>
-		{children}
-	</Box>
-);
-
-/** One numbered step: a title, what to do, and its guide link. */
-const Step: FC<{ n: number; title: string; done?: boolean; guide: string; children: ReactNode }> = ({ n, title, done, guide, children }) => (
-	<Flex
-		gap={3}
-		py={4}
-		borderTopWidth={n === 1 ? 0 : '1px'}
-		borderColor='border'>
-		<Flex
-			flexShrink={0}
-			w='26px'
-			h='26px'
-			borderRadius='full'
-			align='center'
-			justify='center'
-			fontSize='12px'
-			fontWeight='600'
-			bg={done ? 'green.solid' : 'bg.muted'}
-			color={done ? 'green.contrast' : 'fg'}>
-			{done ? '✓' : n}
-		</Flex>
-		<Box
-			flex={1}
-			minW={0}>
-			<Flex
-				justify='space-between'
-				align='baseline'
-				gap={3}
-				mb={1.5}>
-				<Text
-					fontSize='14px'
-					fontWeight='600'>
-					{title}
-				</Text>
-				<GuideLink section={guide} />
-			</Flex>
-			<Box
-				fontSize='12.5px'
-				color='fg.muted'
-				css={{ '& ol': { paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '4px' }, '& b': { color: 'var(--chakra-colors-fg)', fontWeight: 600 } }}>
-				{children}
-			</Box>
-		</Box>
-	</Flex>
-);
-
-/** A value to paste into Meta, with a copy button. */
-const Paste: FC<{ title: string; value: string; action?: ReactNode }> = ({ title, value, action }) => (
-	<Box
-		borderWidth='1px'
-		borderColor='border'
-		borderRadius='8px'
-		px={3}
-		py={2}
-		mt={2}>
-		<Flex
-			justify='space-between'
-			align='center'
-			gap={2}>
-			<Text
-				fontSize='11px'
-				color='fg.subtle'
-				textTransform='uppercase'
-				letterSpacing='0.04em'>
-				{title}
-			</Text>
-			{action}
-		</Flex>
-		<CopyValue value={value} />
-	</Box>
-);
-
-const Toggle: FC<{ checked: boolean; onChange: (v: boolean) => void; title: string; hint: string; disabled?: boolean }> = ({ checked, onChange, title, hint, disabled }) => (
-	<Flex
-		gap={3}
-		align='flex-start'
-		justify='space-between'>
-		<Box>
-			<Text {...label}>{title}</Text>
-			<Text {...help}>{hint}</Text>
-		</Box>
-		<Switch.Root
-			checked={checked}
-			disabled={disabled}
-			onCheckedChange={d => onChange(!!d.checked)}>
-			<Switch.HiddenInput />
-			<Switch.Control />
-		</Switch.Root>
-	</Flex>
-);
-
-const when = (d?: string | null) => (d ? new Date(d).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '');
 
 /** Where the connection stands, from what's saved and what Meta last did. */
 const stateOf = (s: ChatbotSocial) => {
@@ -172,6 +58,20 @@ export default function SocialBotPage() {
 	useEffect(() => {
 		if (social) setAppId(social.appId);
 	}, [social?.appId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+	// The tab, kept in the address (?tab=whatsapp) so links and notifications open the right one
+	const [tab, setTab] = useState('facebook');
+	useEffect(() => {
+		if (new URLSearchParams(window.location.search).get('tab') === 'whatsapp') setTab('whatsapp');
+	}, []);
+	const pickTab = (t: string) => {
+		setTab(t);
+		const q = new URLSearchParams(window.location.search);
+		if (t === 'whatsapp') q.set('tab', 'whatsapp');
+		else q.delete('tab');
+		const rest = q.toString();
+		window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}`);
+	};
 
 	const [ownApp, setOwnApp] = useState<boolean | null>(null);
 	const ownAppOpen = ownApp ?? !!(social && (social.appId || social.hasPageToken));
@@ -237,7 +137,7 @@ export default function SocialBotPage() {
 				<Panel>
 					<EmptyState
 						title='The chatbot isn’t on for this project yet'
-						description='The social bot is the project’s chatbot on Messenger and Instagram. Ask Mint to turn the chatbot on for this project.'
+						description='The social bot is the project’s chatbot on Messenger, Instagram and WhatsApp. Ask Mint to turn the chatbot on for this project.'
 						action={<GuideLink section='social-bot' />}
 					/>
 				</Panel>
@@ -262,7 +162,7 @@ export default function SocialBotPage() {
 		const state = stateOf(social);
 		const keysDone = !!social.appId && social.hasAppSecret && social.hasPageToken;
 
-		return (
+		const facebook = (
 			<Flex
 				direction='column'
 				gap={5}>
@@ -523,6 +423,32 @@ export default function SocialBotPage() {
 				)}
 			</Flex>
 		);
+
+		return (
+			<Tabs.Root
+				value={tab}
+				onValueChange={d => pickTab(d.value)}
+				variant='line'
+				lazyMount>
+				<Tabs.List mb={5}>
+					<Tabs.Trigger value='facebook'>
+						<Facebook size={14} />
+						Facebook &amp; Instagram
+					</Tabs.Trigger>
+					<Tabs.Trigger value='whatsapp'>
+						<MessageCircle size={14} />
+						WhatsApp
+					</Tabs.Trigger>
+				</Tabs.List>
+				<Tabs.Content value='facebook'>{facebook}</Tabs.Content>
+				<Tabs.Content value='whatsapp'>
+					<WhatsAppTab
+						whatsapp={data.whatsapp ?? null}
+						chatbotLive={!!data.settings.live}
+					/>
+				</Tabs.Content>
+			</Tabs.Root>
+		);
 	};
 
 	return (
@@ -540,7 +466,7 @@ export default function SocialBotPage() {
 						{ href: '#', title: 'Social bot' },
 					]}
 					title='Social bot'
-					meta='Your chatbot on Messenger and Instagram: connect your Facebook Page, and the bot answers its messages with what it knows.'
+					meta='Your chatbot on Messenger, Instagram and WhatsApp: connect your Facebook Page or your WhatsApp number, and the bot answers their messages with what it knows.'
 				/>
 				{body()}
 			</Flex>

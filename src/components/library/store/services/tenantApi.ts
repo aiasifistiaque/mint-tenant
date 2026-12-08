@@ -1132,6 +1132,47 @@ export type SocialPending = {
 	pages: { id: string; name: string; picture: string; igId: string; igUsername: string; connected: '' | 'here' | 'elsewhere'; elsewhere?: string }[];
 };
 
+/** WhatsApp through the project's own Meta app (backend docs/social-connect/WHATSAPP.md). Never the secrets. */
+export type ChatbotWhatsApp = {
+	webhookUrl: string;
+	verifyToken: string;
+	appId: string;
+	hasAppSecret: boolean;
+	appSecretLast4: string;
+	hasToken: boolean;
+	tokenLast4: string;
+	phoneNumberId: string;
+	wabaId: string;
+	number: string;
+	name: string;
+	on: boolean;
+	lastEventAt: string | null;
+	lastError: string;
+	lastErrorAt: string | null;
+};
+export type ChatbotWhatsAppInput = { appId?: string; appSecret?: string; token?: string; phoneNumberId?: string; wabaId?: string; on?: boolean; clear?: boolean };
+/** A WhatsApp number connected through Mint's own Meta app (Connect WhatsApp, Embedded Signup). Never the token. */
+export type WaNumber = {
+	phoneNumberId: string;
+	wabaId: string;
+	number: string;
+	name: string;
+	quality: string;
+	on: boolean;
+	status: 'active' | 'token_invalid';
+	tokenLast4: string;
+	connectedAt: string | null;
+	lastEventAt: string | null;
+	lastError: string;
+	lastErrorAt: string | null;
+};
+/** The numbers to pick from right after Embedded Signup (kept 15 minutes). */
+export type WaPending = {
+	id: string;
+	expiresAt: string;
+	numbers: { id: string; wabaId: string; wabaName: string; number: string; name: string; quality: string; verified: boolean; connected: '' | 'here' | 'elsewhere'; elsewhere?: string }[];
+};
+
 /** The voice agent's state (backend docs/voice): the switch, the two pickers, each provider's key status (never the key). */
 export type VoiceProvider = 'openai' | 'elevenlabs' | 'deepgram' | 'groq' | 'google' | 'azure' | 'cartesia' | 'assemblyai';
 export type ChatbotVoice = {
@@ -1151,6 +1192,8 @@ export type ChatbotView = {
 	locked: boolean;
 	settings: ChatbotSettings | null;
 	social: ChatbotSocial | null;
+	/** Absent until the backend with WhatsApp is deployed. */
+	whatsapp?: ChatbotWhatsApp | null;
 	/** Absent until the backend with the voice agent is deployed. */
 	voice?: ChatbotVoice;
 	models: { conversations: boolean; messages: boolean; knowledge: boolean };
@@ -1675,6 +1718,41 @@ export const tenantApi = mainApi.injectEndpoints({
 			query: () => ({ url: 'chatbot/meta/verify-token', method: 'POST' }),
 			invalidatesTags: ['tenant-chatbot'],
 		}),
+		/* ------------------------ WhatsApp (backend docs/social-connect/WHATSAPP.md) */
+		saveChatbotWhatsApp: builder.mutation<{ whatsapp: ChatbotWhatsApp; subscribed: { ok: boolean; error?: string } | null }, ChatbotWhatsAppInput>({
+			query: body => ({ url: 'chatbot/whatsapp', method: 'PUT', body }),
+			invalidatesTags: ['tenant-chatbot', 'history'],
+		}),
+		newWaVerifyToken: builder.mutation<{ whatsapp: ChatbotWhatsApp }, void>({
+			query: () => ({ url: 'chatbot/whatsapp/verify-token', method: 'POST' }),
+			invalidatesTags: ['tenant-chatbot'],
+		}),
+		getWaConnect: builder.query<{ ready: boolean; appId: string; configId: string; graphVersion: string }, void>({
+			query: () => 'chatbot/whatsapp/connect',
+		}),
+		waSignup: builder.mutation<WaPending, { code: string; wabaId?: string; phoneNumberId?: string }>({
+			query: body => ({ url: 'chatbot/whatsapp/signup', method: 'POST', body }),
+		}),
+		getWaPending: builder.query<WaPending, string>({
+			query: id => `chatbot/whatsapp/pending/${encodeURIComponent(id)}`,
+			providesTags: ['tenant-wa-numbers'],
+		}),
+		getWaNumbers: builder.query<{ numbers: WaNumber[]; ready: boolean }, void>({
+			query: () => 'chatbot/whatsapp/numbers',
+			providesTags: ['tenant-wa-numbers'],
+		}),
+		connectWaNumber: builder.mutation<{ connected: WaNumber; moved: boolean; numbers: WaNumber[] }, { pending: string; phoneNumberId: string; pin: string; move?: boolean }>({
+			query: body => ({ url: 'chatbot/whatsapp/numbers', method: 'POST', body }),
+			invalidatesTags: ['tenant-wa-numbers', 'history'],
+		}),
+		updateWaNumber: builder.mutation<{ number: WaNumber }, { id: string; on: boolean }>({
+			query: ({ id, ...body }) => ({ url: `chatbot/whatsapp/numbers/${id}`, method: 'PATCH', body }),
+			invalidatesTags: ['tenant-wa-numbers'],
+		}),
+		disconnectWaNumber: builder.mutation<{ unsubscribed: boolean; numbers: WaNumber[] }, string>({
+			query: id => ({ url: `chatbot/whatsapp/numbers/${id}`, method: 'DELETE' }),
+			invalidatesTags: ['tenant-wa-numbers', 'history'],
+		}),
 		/* ------------------------ Mint's own Meta app: Connect Facebook (backend docs/social-connect) */
 		getSocialPages: builder.query<{ pages: SocialPage[]; ready: boolean }, void>({
 			query: () => 'chatbot/meta/pages',
@@ -1939,6 +2017,15 @@ export const {
 	useRemoveChatCloudflareMutation,
 	useSaveChatbotSocialMutation,
 	useNewChatbotVerifyTokenMutation,
+	useSaveChatbotWhatsAppMutation,
+	useNewWaVerifyTokenMutation,
+	useGetWaConnectQuery,
+	useWaSignupMutation,
+	useGetWaPendingQuery,
+	useGetWaNumbersQuery,
+	useConnectWaNumberMutation,
+	useUpdateWaNumberMutation,
+	useDisconnectWaNumberMutation,
 	useTenantRegisterMutation,
 	useGetOrganizationQuery,
 	useUpdateOrganizationMutation,
