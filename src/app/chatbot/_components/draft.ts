@@ -40,7 +40,7 @@ export const fromSettings = (s?: ChatbotSettings | null): Draft => ({
 	live: !!s?.live,
 	provider: s?.provider || 'anthropic',
 	model: s?.model || MODEL_HINT[s?.provider || 'anthropic'],
-	name: s?.name ?? 'Assistant',
+	name: !s?.name || s.name.toLowerCase() === 'assistant' ? 'Hades' : s.name,
 	greeting: s?.greeting ?? '',
 	instructions: s?.instructions ?? '',
 	fallback: s?.fallback ?? '',

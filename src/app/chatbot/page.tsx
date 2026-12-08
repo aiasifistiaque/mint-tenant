@@ -195,7 +195,7 @@ const BehaviourTab: FC<{ draft: Draft; set: (p: Partial<Draft>) => void }> = ({ 
 			gap={4}>
 			<Row
 				title='Name'
-				hint='What it calls itself.'>
+				hint='Its name. It speaks as this person: name it Doe and it says “Hello, my name is Doe…”. Left empty it is Hades.'>
 				<Input
 					size='sm'
 					value={draft.name}
@@ -205,12 +205,12 @@ const BehaviourTab: FC<{ draft: Draft; set: (p: Partial<Draft>) => void }> = ({ 
 			</Row>
 			<Row
 				title='Greeting'
-				hint='The first message a visitor sees.'>
+				hint='The first message a visitor sees. Leave it empty and the bot introduces itself by name and says what it can do. {name} in your own text becomes its name.'>
 				<Input
 					size='sm'
 					value={draft.greeting}
 					maxLength={500}
-					placeholder='Hi! Ask me about our services and prices.'
+					placeholder='Hello, my name is Hades. I can answer your questions…'
 					onChange={e => set({ greeting: e.target.value })}
 				/>
 			</Row>

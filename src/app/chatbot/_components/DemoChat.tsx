@@ -73,27 +73,18 @@ const DemoChat: FC<{ draft: Draft; hasKey: boolean }> = ({ draft, hasKey }) => {
 					flex={1}
 					overflowY='auto'
 					p={4}>
-					{draft.greeting && (
-						<Bubble
-							role='assistant'
-							name={draft.name}>
-							{draft.greeting}
-						</Bubble>
-					)}
-					{!messages.length && !draft.greeting && (
-						<Text
-							fontSize='12.5px'
-							color='fg.muted'
-							textAlign='center'
-							mt={8}>
-							{canTalk ? 'Ask what a visitor would ask — prices, how it works, how to reach you.' : 'Add an API key on AI & key, then ask what a visitor would ask.'}
-						</Text>
-					)}
+					<Bubble
+						role='assistant'
+						name={draft.name || 'Hades'}>
+						{draft.greeting.trim()
+							? draft.greeting.replace(/\{name\}/gi, draft.name || 'Hades')
+							: `Hello, my name is ${draft.name || 'Hades'}. I can answer your questions, help you find what you need and bring in the team when you'd like a person. How can I help?`}
+					</Bubble>
 					{messages.map((m, i) => (
 						<Box key={i}>
 							<Bubble
 								role={m.role}
-								name={draft.name}
+								name={draft.name || 'Hades'}
 								error={m.error}>
 								{m.text}
 							</Bubble>
@@ -147,7 +138,7 @@ const Bubble: FC<{ role: 'user' | 'assistant'; name: string; error?: boolean; ch
 				fontSize='11px'
 				color='fg.subtle'
 				mb={0.5}>
-				{error ? 'Error' : name || 'Assistant'}
+				{error ? 'Error' : name || 'Hades'}
 			</Text>
 		)}
 		<Box
