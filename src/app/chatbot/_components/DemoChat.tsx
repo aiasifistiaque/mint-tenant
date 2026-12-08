@@ -2,11 +2,13 @@
 
 import { FC, FormEvent, useEffect, useRef, useState } from 'react';
 import { Badge, Box, Button, Flex, Input, Text } from '@chakra-ui/react';
-import { RotateCcw, Send } from 'lucide-react';
-import { useTryChatbotMutation, type ChatbotTryReply } from '@/components/library/store/services/tenantApi';
+import { Mic, RotateCcw, Send, Square, Volume2, VolumeX } from 'lucide-react';
+import { useHearVoiceMutation, usePreviewVoiceMutation, useTryChatbotMutation, type ChatbotTryReply, type ChatbotVoice } from '@/components/library/store/services/tenantApi';
+import { toaster } from '@/components/ui/toaster';
 import { Panel } from '@/components/library/cl';
 import GuideLink from '@/components/library/tenant/GuideLink';
 import { needsKey, toInput, type Draft } from './draft';
+import { startRecording, type WavRecorder } from './wavRecorder';
 
 type Msg = { role: 'user' | 'assistant'; text: string; error?: boolean; meta?: ChatbotTryReply };
 
@@ -14,20 +16,63 @@ type Msg = { role: 'user' | 'assistant'; text: string; error?: boolean; meta?: C
  * The demo chat (docs/chatbot D9): talks to the bot with the settings as they are on the page,
  * saved or not, and saves nothing — no conversation, no lead. A lead it would have saved shows under the answer.
  */
-const DemoChat: FC<{ draft: Draft; hasKey: boolean }> = ({ draft, hasKey }) => {
+const DemoChat: FC<{ draft: Draft; hasKey: boolean; voice?: ChatbotVoice }> = ({ draft, hasKey, voice }) => {
 	const [messages, setMessages] = useState<Msg[]>([]);
 	const [text, setText] = useState('');
 	const [ask, { isLoading }] = useTryChatbotMutation();
 	const end = useRef<HTMLDivElement>(null);
 	const canTalk = hasKey || !!draft.apiKey.trim() || !needsKey(draft.provider);
 
+	// Voice (docs/voice VA-06): the same services the visitors get, through the panel's own helpers. Only when voice is set up.
+	const ready = !!voice?.ready;
+	const hearBrowser = voice?.hear.provider === 'browser';
+	const speakBrowser = voice?.speak.provider === 'browser';
+	const SR: any = typeof window !== 'undefined' ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition : null;
+	const mic = ready && (!hearBrowser || !!SR);
+	const [recording, setRecording] = useState(false);
+	const [hearing, setHearing] = useState(false);
+	const [aloud, setAloud] = useState(true);
+	const rec = useRef<WavRecorder | null>(null);
+	const recTimer = useRef<any>(null);
+	const player = useRef<HTMLAudioElement | null>(null);
+	const [hear] = useHearVoiceMutation();
+	const [preview] = usePreviewVoiceMutation();
+
+	useEffect(
+		() => () => {
+			clearTimeout(recTimer.current);
+			rec.current?.cancel();
+			player.current?.pause();
+			window.speechSynthesis?.cancel();
+		},
+		[]
+	);
+
+	const speak = async (t: string) => {
+		if (!ready || !aloud || !t) return;
+		if (speakBrowser) {
+			window.speechSynthesis?.cancel();
+			window.speechSynthesis?.speak(new SpeechSynthesisUtterance(t.slice(0, 600)));
+			return;
+		}
+		const res: any = await preview({ text: t.slice(0, 600) });
+		if (res?.error) return toaster.create({ type: 'error', title: res.error?.data?.message || 'The reply couldn’t be spoken.' });
+		player.current?.pause();
+		player.current = new Audio(res.data);
+		player.current.play().catch(() => {});
+	};
+
 	useEffect(() => {
 		end.current?.scrollIntoView({ block: 'nearest' });
 	}, [messages, isLoading]);
 
-	const send = async (e: FormEvent) => {
+	const send = (e: FormEvent) => {
 		e.preventDefault();
-		const t = text.trim();
+		void sendText(text);
+	};
+
+	const sendText = async (raw: string) => {
+		const t = raw.trim();
 		if (!t || isLoading) return;
 		const next: Msg[] = [...messages, { role: 'user', text: t }];
 		setMessages(next);
@@ -38,8 +83,51 @@ const DemoChat: FC<{ draft: Draft; hasKey: boolean }> = ({ draft, hasKey }) => {
 				draft: toInput(draft, { forTry: true }),
 			}).unwrap();
 			setMessages([...next, { role: 'assistant', text: r.reply || '(no answer)', meta: r }]);
+			if (r.reply) void speak(r.reply);
 		} catch (err: any) {
 			setMessages([...next, { role: 'assistant', text: err?.data?.message || 'The bot couldn’t answer — try again.', error: true }]);
+		}
+	};
+
+	const stopMic = async () => {
+		clearTimeout(recTimer.current);
+		const r = rec.current;
+		rec.current = null;
+		setRecording(false);
+		if (!r) return;
+		setHearing(true);
+		try {
+			const file = await r.stop();
+			if (file.size < 4000) return toaster.create({ type: 'info', title: 'Nothing heard — try again, a little closer to the mic.' });
+			const res: any = await hear(file);
+			if (res?.error) return toaster.create({ type: 'error', title: res.error?.data?.message || 'Couldn’t hear that — try again.' });
+			if (!res.data?.text?.trim()) return toaster.create({ type: 'info', title: 'Nothing heard — try again.' });
+			await sendText(res.data.text);
+		} finally {
+			setHearing(false);
+		}
+	};
+
+	const tapMic = async () => {
+		if (recording) return stopMic();
+		player.current?.pause();
+		window.speechSynthesis?.cancel();
+		if (hearBrowser) {
+			const rc = new SR();
+			rc.lang = voice?.hear.language && voice.hear.language !== 'auto' ? voice.hear.language : undefined;
+			rc.onresult = (e: any) => void sendText(e.results?.[0]?.[0]?.transcript || '');
+			rc.onend = () => setRecording(false);
+			rc.onerror = () => toaster.create({ type: 'error', title: 'The browser couldn’t hear that.' });
+			setRecording(true);
+			rc.start();
+			return;
+		}
+		try {
+			rec.current = await startRecording();
+			setRecording(true);
+			recTimer.current = setTimeout(() => void stopMic(), 60000);
+		} catch {
+			toaster.create({ type: 'error', title: 'The microphone is blocked — allow it for this site and try again.' });
 		}
 	};
 
@@ -52,6 +140,20 @@ const DemoChat: FC<{ draft: Draft; hasKey: boolean }> = ({ draft, hasKey }) => {
 					gap={2}
 					align='center'>
 					<GuideLink section='chatbot-try' />
+					{ready && (
+						<Button
+							size='xs'
+							variant='ghost'
+							aria-label={aloud ? 'Replies are read aloud' : 'Replies are silent'}
+							title={aloud ? 'Replies are read aloud' : 'Replies are silent'}
+							onClick={() => {
+								setAloud(a => !a);
+								player.current?.pause();
+								window.speechSynthesis?.cancel();
+							}}>
+							{aloud ? <Volume2 size={13} /> : <VolumeX size={13} />}
+						</Button>
+					)}
 					<Button
 						size='xs'
 						variant='ghost'
@@ -106,12 +208,25 @@ const DemoChat: FC<{ draft: Draft; hasKey: boolean }> = ({ draft, hasKey }) => {
 						p={3}
 						borderTopWidth='1px'
 						borderColor='border'>
+						{mic && (
+							<Button
+								size='sm'
+								variant={recording ? 'solid' : 'outline'}
+								colorPalette={recording ? 'red' : undefined}
+								disabled={!canTalk || isLoading || hearing}
+								loading={hearing}
+								aria-label={recording ? 'Stop and send' : 'Talk to the bot'}
+								title={recording ? 'Stop and send' : 'Talk to the bot'}
+								onClick={tapMic}>
+								{recording ? <Square size={14} /> : <Mic size={14} />}
+							</Button>
+						)}
 						<Input
 							size='sm'
 							value={text}
 							maxLength={2000}
 							disabled={!canTalk}
-							placeholder={canTalk ? 'Write a message…' : 'Add an API key first'}
+							placeholder={recording ? 'Listening… tap the square when you’re done' : canTalk ? 'Write a message…' : 'Add an API key first'}
 							onChange={e => setText(e.target.value)}
 						/>
 						<Button

@@ -596,6 +596,7 @@ function Chatbot() {
 					<DemoChat
 						draft={draft}
 						hasKey={!!data.settings?.hasKey && !draft.clearKey}
+						voice={data.voice}
 					/>
 				</Box>
 			</Grid>
