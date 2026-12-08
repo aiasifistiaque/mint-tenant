@@ -198,7 +198,7 @@ const BehaviourTab: FC<{ draft: Draft; set: (p: Partial<Draft>) => void }> = ({ 
 			gap={4}>
 			<Row
 				title='Name'
-				hint='Its name. It speaks as this person: name it Doe and it says “Hi there, welcome! I'm Doe…”. Left empty it is Hades.'>
+				hint='Its name. It speaks as this person: name it Doe and it says “Hi there, welcome! I’m Doe…”. Left empty it is Hades.'>
 				<Input
 					size='sm'
 					value={draft.name}
