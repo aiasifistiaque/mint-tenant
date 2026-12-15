@@ -389,6 +389,52 @@ export type AnalyticsVisit = {
 	steps: AnalyticsStep[];
 };
 export type AnalyticsVisitorsQuery = AnalyticsRange & { q?: string; channel?: string; country?: string; known?: boolean; sort?: 'lastSeen' | 'firstSeen' | 'visits' | 'pageviews'; page?: number; limit?: number };
+/** Bots on Analytics (backend routes-tenant/analytics.router.ts /bots, WO-61). */
+export type AnalyticsBotKind = 'search' | 'ai' | 'seo' | 'preview' | 'monitor' | 'automation' | 'cloud' | 'other';
+export type AnalyticsBotRow = {
+	name: string;
+	kind: AnalyticsBotKind;
+	hits: number;
+	pages: number;
+	lastSeen: string;
+	lastPath?: string;
+	verified: number;
+	unverified: number;
+	via: string[];
+	by?: 'agent' | 'browser' | 'network';
+	isp?: string;
+	country?: string;
+	countryCode?: string;
+};
+export type AnalyticsBots = {
+	hits: number;
+	bots: number;
+	people: number;
+	share: number;
+	kinds: { kind: AnalyticsBotKind; hits: number; bots: number }[];
+	list: AnalyticsBotRow[];
+	indexed: { path: string; hits: number; lastCrawled: string; bots: string[] }[];
+	pages: { path: string; hits: number; bots: number }[];
+	days: ({ date: string; hits: number } & Partial<Record<AnalyticsBotKind, number>>)[];
+};
+export type AnalyticsBotHit = {
+	_id: string;
+	createdAt: string;
+	path?: string;
+	title?: string;
+	bot: { name: string; kind: AnalyticsBotKind; verified?: boolean; by?: string; via?: string; status?: number };
+	ip?: string;
+	isp?: string;
+	org?: string;
+	country?: string;
+	countryCode?: string;
+	city?: string;
+	visitorId?: string;
+	browser?: string;
+	os?: string;
+	device?: string;
+};
+export type AnalyticsBotHitsQuery = AnalyticsRange & { bot?: string; kind?: string; path?: string; page?: number; limit?: number };
 export type AnalyticsLiveVisitor = {
 	visitorId: string;
 	lastSeen: string;
@@ -1494,7 +1540,7 @@ export const tenantApi = mainApi.injectEndpoints({
 			query: id => ({ url: `people/${id}`, method: 'DELETE' }),
 			invalidatesTags: ['tenant-people', 'tenant-members', 'tenant-projects'],
 		}),
-		getAnalyticsSummary: builder.query<{ current: AnalyticsTotals; previous: AnalyticsTotals; from: string; to: string }, AnalyticsRange>({
+		getAnalyticsSummary: builder.query<{ current: AnalyticsTotals; previous: AnalyticsTotals; bots?: number; from: string; to: string }, AnalyticsRange>({
 			query: r => `analytics/summary?${rangeQuery(r)}`,
 			providesTags: ['tenant-analytics'],
 		}),
@@ -1526,6 +1572,23 @@ export const tenantApi = mainApi.injectEndpoints({
 		}),
 		getAnalyticsLive: builder.query<{ now: number; visitors: AnalyticsLiveVisitor[] }, void>({
 			query: () => 'analytics/live',
+			providesTags: ['tenant-analytics'],
+		}),
+		// Bots and search-engine crawls, kept out of every other number (WO-61).
+		getAnalyticsBots: builder.query<AnalyticsBots, AnalyticsRange>({
+			query: r => `analytics/bots?${rangeQuery(r)}`,
+			providesTags: ['tenant-analytics'],
+		}),
+		getAnalyticsBotHits: builder.query<{ rows: AnalyticsBotHit[]; total: number; page: number; pages: number }, AnalyticsBotHitsQuery>({
+			query: ({ bot, kind, path, page, limit, ...r }) => {
+				const p = new URLSearchParams(rangeQuery(r));
+				if (bot) p.set('bot', bot);
+				if (kind) p.set('kind', kind);
+				if (path) p.set('path', path);
+				p.set('page', String(page || 1));
+				p.set('limit', String(limit || 25));
+				return `analytics/bots/hits?${p}`;
+			},
 			providesTags: ['tenant-analytics'],
 		}),
 		// The sites visits came from (30 days), offered as the project's domains on Analytics.
@@ -2145,6 +2208,8 @@ export const {
 	useGetAnalyticsVisitorQuery,
 	useGetAnalyticsLiveQuery,
 	useGetAnalyticsHostsQuery,
+	useGetAnalyticsBotsQuery,
+	useGetAnalyticsBotHitsQuery,
 	useUpdatePublicApiMutation,
 	useGetSiteConfigQuery,
 	useUpdateSiteConfigMutation,

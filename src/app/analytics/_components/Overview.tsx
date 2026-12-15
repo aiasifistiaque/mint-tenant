@@ -2,7 +2,7 @@
 
 import { FC } from 'react';
 import NextLink from 'next/link';
-import { Box, Button, Center, Flex, Grid, Skeleton, Text } from '@chakra-ui/react';
+import { Box, Button, Center, Flex, Grid, Link, Skeleton, Text } from '@chakra-ui/react';
 import { ChartLine } from 'lucide-react';
 import { useGetAnalyticsSeriesQuery, useGetAnalyticsSummaryQuery, useGetAnalyticsTopQuery } from '@/components/library';
 import { Panel, StatTile } from '@/components/library/cl';
@@ -15,7 +15,8 @@ import { duration, flag, number } from './format';
 /**
  * Analytics → Overview: totals against the previous period, page views per
  * day, and the breakdowns — where visits come from, the pages, where visitors
- * are and what they use (docs/multi-tenancy WO-19, WO-56).
+ * are and what they use (docs/multi-tenancy WO-19, WO-56). Bots are left out;
+ * a line says how many and links to the Bots tab (WO-61).
  */
 
 /** "+12% vs previous period" — or nothing to compare against. */
@@ -162,6 +163,25 @@ const Overview: FC<{ range: AnalyticsRange }> = ({ range }) => {
 					/>
 				))}
 			</Grid>
+
+			{!!summary?.bots && (
+				<Text
+					fontSize='12.5px'
+					color='fg.muted'
+					mt={-1}>
+					{number(summary.bots)} {summary.bots === 1 ? 'hit' : 'hits'} by bots — search engines, AI crawlers, scripts — {summary.bots === 1 ? 'isn’t' : 'aren’t'} counted here.{' '}
+					<Link
+						asChild
+						color='fg'
+						textDecoration='underline'>
+						<NextLink
+							href='?tab=bots'
+							scroll={false}>
+							See Bots
+						</NextLink>
+					</Link>
+				</Text>
+			)}
 
 			<Panel
 				title='Page views'

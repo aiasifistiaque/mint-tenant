@@ -198,6 +198,10 @@ const GUIDE_OF: Record<string, string> = {
 	journey: 'analytics',
 	'live-visitors': 'analytics',
 	'traffic-sources': 'analytics',
+	bots: 'analytics',
+	'bot-kinds': 'analytics',
+	'bot-indexing': 'analytics',
+	'bot-hits': 'analytics',
 	'connect-ai': 'connect-ai',
 	// An e-commerce project's store (backend docs/ecommerce).
 	'store-setup': 'store',

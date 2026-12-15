@@ -10,14 +10,16 @@ import type { AnalyticsRange } from '@/components/library/store/services/tenantA
 import Overview from './_components/Overview';
 import Visitors from './_components/Visitors';
 import Live from './_components/Live';
+import Bots from './_components/Bots';
 import Domains from './_components/Domains';
 
 /**
  * A website project's analytics (tenant panel; backend routes-tenant/
  * analytics.router.ts), from the events /public/track.js sends: Overview
  * (totals, page views per day, where visits come from and who they are),
- * Visitors (each one, and their journey on its own page) and Live — the tab
- * in ?tab= (docs/multi-tenancy WO-19, WO-56).
+ * Visitors (each one, and their journey on its own page), Live and Bots
+ * (search engines, AI crawlers and scripts, kept out of the rest) — the tab
+ * in ?tab= (docs/multi-tenancy WO-19, WO-56, WO-61).
  */
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -32,6 +34,7 @@ const TABS = [
 	{ value: 'overview', label: 'Overview' },
 	{ value: 'visitors', label: 'Visitors' },
 	{ value: 'live', label: 'Live' },
+	{ value: 'bots', label: 'Bots' },
 ];
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -88,7 +91,7 @@ function Analytics() {
 							key={t.value}
 							value={t.value}
 							pt={0}>
-							{t.value !== tab ? null : tab === 'visitors' ? <Visitors range={range} /> : tab === 'live' ? <Live /> : <Overview range={range} />}
+							{t.value !== tab ? null : tab === 'visitors' ? <Visitors range={range} /> : tab === 'live' ? <Live /> : tab === 'bots' ? <Bots range={range} /> : <Overview range={range} />}
 						</Tabs.Content>
 					))}
 				</ConsoleTabs>
