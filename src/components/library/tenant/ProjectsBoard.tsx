@@ -3,7 +3,7 @@
 import { FC, FormEvent, ReactNode, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Box, Button, Center, Field, Flex, Grid, Input, SegmentGroup, Skeleton, Text, Textarea } from '@chakra-ui/react';
-import { Archive, ArchiveRestore, Boxes, Calculator, Globe, Store, LayoutGrid, LayoutTemplate, MoreHorizontal, Pencil, Pin, PinOff, PlugZap, Plus, Search, Trash2, Wrench, X } from 'lucide-react';
+import { Archive, ArchiveRestore, Bot, Boxes, Calculator, Globe, Store, LayoutGrid, LayoutTemplate, MoreHorizontal, Pencil, Pin, PinOff, PlugZap, Plus, Search, Trash2, Wrench, X } from 'lucide-react';
 import {
 	Dialog,
 	DialogBody,
@@ -47,8 +47,14 @@ export const KIND_TONE: Record<string, Tone> = { app: 'emerald', website: 'sky',
 
 /** A project's kind, as a word and an icon. */
 const KIND: Record<ProjectType, { label: string; icon: ReactNode }> = Object.fromEntries(TYPES.map(t => [t.value, { label: t.title, icon: t.icon }])) as any;
-/** A Mint SEO website (backend docs/seo-panel SP-11) shows as its own kind. */
-const kindOf = (p: TenantProject) => (p.edition === 'seo' ? { label: 'Mint SEO', icon: <Search size={18} /> } : KIND[p.type] || KIND.app);
+/** A Mint SEO website (backend docs/seo-panel SP-11) and a Hades (docs/hades-panel HD-02) show as their own kinds. */
+const kindOf = (p: TenantProject) =>
+	p.edition === 'seo' ? { label: 'Mint SEO', icon: <Search size={18} /> } : p.edition === 'hades' ? { label: 'Hades', icon: <Bot size={18} /> } : KIND[p.type] || KIND.app;
+
+/** The Hades panel, where a Hades project is set up and run (backend docs/hades-panel). */
+export const HADES_URL = (process.env.NEXT_PUBLIC_HADES_URL || 'https://hades.mintapp.dev').replace(/\/+$/, '');
+/** Opens a project: a Hades in the Hades panel, anything else here. */
+const openCard = (p: TenantProject) => (p.edition === 'hades' ? window.open(`${HADES_URL}/${p.publicSlug}/chatbot`, '_blank', 'noopener') : openProject(p.publicSlug));
 
 /** Mint SEO's address, where an SEO project's logins sign in. */
 export const SEO_URL = (process.env.NEXT_PUBLIC_SEO_URL || 'https://seo.tcrypt.site').replace(/\/+$/, '');
@@ -494,7 +500,7 @@ const ProjectCard: FC<{ project: TenantProject; current: boolean; canManage: boo
 				as='button'
 				// @ts-ignore — Flex as button
 				type='button'
-				onClick={() => !archived && openProject(project.publicSlug)}
+				onClick={() => !archived && openCard(project)}
 				direction='column'
 				align='flex-start'
 				gap={3}
@@ -836,7 +842,7 @@ const ProjectsBoard: FC<{ welcome?: boolean }> = ({ welcome }) => {
 									onKeyDown={e => {
 										if (e.key === 'Escape') setQ('');
 										// Enter opens the only match.
-										if (e.key === 'Enter' && projects.length === 1 && projects[0].isActive !== false) openProject(projects[0].publicSlug);
+										if (e.key === 'Enter' && projects.length === 1 && projects[0].isActive !== false) openCard(projects[0]);
 									}}
 								/>
 								{q && (
