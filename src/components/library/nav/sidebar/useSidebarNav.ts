@@ -1,11 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { sidebarData as fallback, useAppSelector, useGetQuery, useGetSelfQuery } from '../..';
 import { homeHref } from '../../config/lib/constants/panel';
 import { useWorkspace } from '../../tenant/useWorkspace';
 
-const COLLAPSED_KEY = 'emint_sidebar_collapsed';
+/** The open section, shared by the desktop sidebar and the mobile drawer. */
+let lastOpenSection: string | null = null;
 
 export type NavItem = {
 	href: string;
@@ -82,8 +83,7 @@ export const withPanelTheme = (items: NavItem[]): NavItem[] => {
 
 /**
  * Everything the desktop sidebar and the mobile drawer share: the links,
- * grouped into sections, narrowed by the search, and which sections are
- * folded away (remembered in this browser, the same list for both).
+ * grouped into sections, narrowed by the search, and which one section is open.
  */
 const useSidebarNav = () => {
 	const sidebarType = process.env.NEXT_PUBLIC_SIDEBAR_TYPE || 'generic';
@@ -134,30 +134,15 @@ const useSidebarNav = () => {
 
 	const hasResults = filteredLead.length > 0 || filteredSections.length > 0;
 
-	// Only collapsed sections are stored, so a newly added category is open by
-	// default rather than inheriting someone's stale "everything closed" state.
-	const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
-
-	useEffect(() => {
-		try {
-			const raw = window.localStorage.getItem(COLLAPSED_KEY);
-			if (raw) setCollapsed(JSON.parse(raw));
-		} catch {
-			// A blocked or corrupt store just means everything starts open.
-		}
-	}, []);
+	// One section open at a time, and none when the panel loads: opening a
+	// section folds the one that was open. Kept outside React so it survives
+	// the sidebar remounting between pages, but a fresh load starts closed.
+	const [openSection, setOpenSection] = useState<string | null>(() => lastOpenSection);
 
 	const toggle = useCallback((sectionTitle: string) => {
-		setCollapsed(prev => {
-			const next = { ...prev, [sectionTitle]: !prev[sectionTitle] };
-			if (!next[sectionTitle]) delete next[sectionTitle];
-
-			try {
-				window.localStorage.setItem(COLLAPSED_KEY, JSON.stringify(next));
-			} catch {
-				// Preference is a convenience; failing to persist is not an error.
-			}
-
+		setOpenSection(prev => {
+			const next = prev === sectionTitle ? null : sectionTitle;
+			lastOpenSection = next;
 			return next;
 		});
 	}, []);
@@ -168,13 +153,13 @@ const useSidebarNav = () => {
 	);
 
 	/**
-	 * The section holding the current page, or one with a live match, always
-	 * renders open — collapsing never hides where you are or what you just
-	 * searched for.
+	 * Only the section the user opened renders open. The current page's section
+	 * may stay folded (its heading shows a dot instead). While searching, every
+	 * section with a match opens so the results are visible.
 	 */
 	const isOpen = useCallback(
-		(section: NavSection) => isSearching || isActive(section) || !collapsed[section.title],
-		[isSearching, isActive, collapsed]
+		(section: NavSection) => isSearching || openSection === section.title,
+		[isSearching, openSection]
 	);
 
 	return {

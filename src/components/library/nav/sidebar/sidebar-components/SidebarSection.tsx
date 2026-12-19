@@ -30,8 +30,8 @@ type SidebarSectionProps = {
  * outline icon drawn in the section's tone, the name in small spaced capitals,
  * and a chevron that points right when folded
  * and down when open. Its links hang off a thin rail from the icon's centre,
- * their labels level with the heading's. Sections are open by default —
- * collapsing is opt-in, so nothing a user relies on disappears on first load.
+ * their labels level with the heading's. Sections start folded and open one
+ * at a time (useSidebarNav).
  */
 const SidebarSection: FC<SidebarSectionProps> = ({
 	title,
