@@ -1,12 +1,16 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { sidebarData as fallback, useAppSelector, useGetQuery, useGetSelfQuery } from '../..';
 import { homeHref } from '../../config/lib/constants/panel';
 import { useWorkspace } from '../../tenant/useWorkspace';
 
-/** The open section, shared by the desktop sidebar and the mobile drawer. */
-let lastOpenSection: string | null = null;
+/**
+ * The open section, shared by the desktop sidebar and the mobile drawer.
+ * `undefined` until the page's own section has been opened or the user has
+ * picked one; `null` when the user folded them all.
+ */
+let lastOpenSection: string | null | undefined = undefined;
 
 export type NavItem = {
 	href: string;
@@ -134,10 +138,11 @@ const useSidebarNav = () => {
 
 	const hasResults = filteredLead.length > 0 || filteredSections.length > 0;
 
-	// One section open at a time, and none when the panel loads: opening a
-	// section folds the one that was open. Kept outside React so it survives
-	// the sidebar remounting between pages, but a fresh load starts closed.
-	const [openSection, setOpenSection] = useState<string | null>(() => lastOpenSection);
+	// One section open at a time: opening a section folds the one that was
+	// open. A fresh load opens only the current page's section (none on a page
+	// outside every section). Kept outside React so it survives the sidebar
+	// remounting between pages.
+	const [openSection, setOpenSection] = useState<string | null | undefined>(() => lastOpenSection);
 
 	const toggle = useCallback((sectionTitle: string) => {
 		setOpenSection(prev => {
@@ -152,9 +157,22 @@ const useSidebarNav = () => {
 		[selected]
 	);
 
+	// On load, once the real links are in, open the section holding this page.
+	const activeTitle = useMemo(
+		() => (isLoading ? undefined : sections.find(isActive)?.title),
+		[isLoading, sections, isActive]
+	);
+
+	useEffect(() => {
+		if (openSection !== undefined || !activeTitle) return;
+		lastOpenSection = activeTitle;
+		setOpenSection(activeTitle);
+	}, [openSection, activeTitle]);
+
 	/**
-	 * Only the section the user opened renders open. The current page's section
-	 * may stay folded (its heading shows a dot instead). While searching, every
+	 * Only one section renders open: the current page's on load, then whichever
+	 * the user opens. The current page's section may be folded (its heading
+	 * then shows a dot). While searching, every
 	 * section with a match opens so the results are visible.
 	 */
 	const isOpen = useCallback(
