@@ -129,7 +129,9 @@ const Layout: FC<LayoutProps> = ({
 		// it hydrated. Row selection is still page-local and stale from a
 		// previous table, so that part still gets cleared.
 		dispatch(unselectAll());
-	}, []);
+		// Again when the page's path changes without a remount, so the
+		// sidebar keeps the right item selected.
+	}, [path]);
 
 	// The tab's title in the tenant panel: the page, then its project (or the
 	// organization outside one) — "Customers · Acme Store · MINT".

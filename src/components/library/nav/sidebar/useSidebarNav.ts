@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sidebarData as fallback, useAppSelector, useGetQuery, useGetSelfQuery } from '../..';
 import { homeHref } from '../../config/lib/constants/panel';
 import { useWorkspace } from '../../tenant/useWorkspace';
@@ -11,6 +11,9 @@ import { useWorkspace } from '../../tenant/useWorkspace';
  * picked one; `null` when the user folded them all.
  */
 let lastOpenSection: string | null | undefined = undefined;
+
+/** The page whose section was last opened for it, so a remount doesn't reopen a folded one. */
+let lastOpenedFor: string | undefined = undefined;
 
 export type NavItem = {
 	href: string;
@@ -157,21 +160,31 @@ const useSidebarNav = () => {
 		[selected]
 	);
 
-	// On load, once the real links are in, open the section holding this page.
+	// Once the real links are in, open the section holding this page — on load
+	// and every time the page changes, however it was reached (a sidebar
+	// click, the sidebar search, ⌘K, a link). Folding it afterwards sticks
+	// until the next page.
 	const activeTitle = useMemo(
 		() => (isLoading ? undefined : sections.find(isActive)?.title),
 		[isLoading, sections, isActive]
 	);
 
+	// The shared choice is made once per page; each sidebar (desktop and the
+	// mobile drawer can both be mounted) then takes it up.
+	const seenFor = useRef<string | undefined>(undefined);
 	useEffect(() => {
-		if (openSection !== undefined || !activeTitle) return;
-		lastOpenSection = activeTitle;
-		setOpenSection(activeTitle);
-	}, [openSection, activeTitle]);
+		if (!activeTitle || !selected || seenFor.current === selected) return;
+		seenFor.current = selected;
+		if (lastOpenedFor !== selected) {
+			lastOpenedFor = selected;
+			lastOpenSection = activeTitle;
+		}
+		setOpenSection(lastOpenSection);
+	}, [activeTitle, selected]);
 
 	/**
-	 * Only one section renders open: the current page's on load, then whichever
-	 * the user opens. The current page's section may be folded (its heading
+	 * Only one section renders open: the current page's whenever the page
+	 * changes, then whichever the user opens. The current page's section may be folded (its heading
 	 * then shows a dot). While searching, every
 	 * section with a match opens so the results are visible.
 	 */
