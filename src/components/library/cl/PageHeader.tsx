@@ -6,6 +6,8 @@ import Crumbs from './Crumbs';
 
 type PageHeaderProps = {
 	breadcrumbs: { href: string; title: string }[];
+	/** Just right of the breadcrumb — a record's Previous / Next. */
+	beside?: ReactNode;
 	title: ReactNode;
 	/** A StatusDot, a maintenance pill — sits inline with the title. */
 	badge?: ReactNode;
@@ -14,11 +16,21 @@ type PageHeaderProps = {
 	actions?: ReactNode;
 };
 
-const PageHeader: FC<PageHeaderProps> = ({ breadcrumbs, title, badge, meta, actions }) => (
+const PageHeader: FC<PageHeaderProps> = ({ breadcrumbs, beside, title, badge, meta, actions }) => (
 	<Flex
 		direction='column'
 		gap={3}>
-		<Crumbs data={breadcrumbs} />
+		{beside ? (
+			<Flex
+				align='center'
+				gap={3}
+				minW={0}>
+				<Crumbs data={breadcrumbs} />
+				{beside}
+			</Flex>
+		) : (
+			<Crumbs data={breadcrumbs} />
+		)}
 
 		<Flex
 			align='flex-start'

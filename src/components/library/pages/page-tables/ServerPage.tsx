@@ -1,6 +1,6 @@
 'use client';
 
-import React, { FC, ReactNode, useEffect, useState } from 'react';
+import React, { FC, ReactNode, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 // Direct imports instead of barrel export
@@ -15,6 +15,7 @@ import { useGetAllQuery, useGetConfigQuery, useGetSelfQuery, useGetRouteQuery } 
 import Column from '../../containers/Column';
 import ServerPageHeading from '../../components/table/ServerPageHeading';
 import SingleTypePage from './SingleTypePage';
+import { RecordStackContext, stackQuery, withQuery } from '../../functions/recordStack';
 
 type TableProps = {
 	route: string;
@@ -54,6 +55,9 @@ const ServerPage: FC<TableProps> = ({ route, extraMenu, above }) => {
 	const selectable = table?.select?.show ? true : false;
 	const tableFilters = table?.filters !== undefined ? table?.filters : true;
 	const menu = extraMenu?.length ? [...(table?.menu || []), ...extraMenu] : table?.menu;
+	const listFilters = table?.preFilters ?? (tableFilters ? filters : null);
+	// What the table is showing, carried to a record's page for its Previous / Next.
+	const stack = useMemo(() => ({ route, query: stackQuery({ search, sort, filters: listFilters }) }), [route, search, sort, listFilters]);
 	// Get the table state from the redux store
 	const { data, isLoading, isError, error, isSuccess } = useGetAllQuery(
 		{
@@ -61,7 +65,7 @@ const ServerPage: FC<TableProps> = ({ route, extraMenu, above }) => {
 			limit: table?.limit || limit,
 			search,
 			sort,
-			filters: table?.preFilters ?? (tableFilters ? filters : null),
+			filters: listFilters,
 			path: route,
 		},
 		{
@@ -105,7 +109,7 @@ const ServerPage: FC<TableProps> = ({ route, extraMenu, above }) => {
 	// Create the table body by mapping over the data and creating a TableRowComponent for each item
 	const body = data?.doc?.map((item: any) => (
 		<TableRowComponent
-			onClick={() => table?.clickable && router.push(`${table?.toPath}/${item?._id}`)}
+			onClick={() => table?.clickable && router.push(withQuery(`${table?.toPath}/${item?._id}`, stack.query))}
 			selectable={selectable}
 			fields={preferences}
 			item={item}
@@ -165,7 +169,7 @@ const ServerPage: FC<TableProps> = ({ route, extraMenu, above }) => {
 						select={table?.select} //Select menu
 						error={error} //Error message
 						table={table}>
-						<>{body}</>
+						<RecordStackContext.Provider value={stack}>{body}</RecordStackContext.Provider>
 					</CustomTable>
 				</Column>
 			</Layout>

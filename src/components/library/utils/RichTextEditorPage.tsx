@@ -2,13 +2,14 @@
 
 import { FC, useCallback, useEffect, useRef, useState } from 'react';
 import NextLink from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Box, Button, Center, Flex, IconButton, Spinner, Text } from '@chakra-ui/react';
 import { ArrowLeft, Check, Printer, Save } from 'lucide-react';
 import { AuthWrapper } from '../wrappers';
 import { useWorkspace } from '../tenant/useWorkspace';
 import { useGetByIdQuery, useGetRouteQuery, useGetSchemaQuery, useUpdateByIdMutation } from '../store/services/commonApi';
 import { IS_TENANT_PANEL, getProjectSlug, pagePath, projectHref, tabTitle } from '../config/lib/constants/panel';
+import { stackOf, withQuery } from '../functions/recordStack';
 import { DownloadRichTextMenu } from './DownloadRichText';
 import { printRichText } from './printRichText';
 import DocumentEditor, { PageSize, isPageSize } from './inputs/editor/DocumentEditor';
@@ -91,7 +92,7 @@ const RichTextEditorPage: FC<{ slug: string; id: string; field: string }> = ({ s
 		return () => window.removeEventListener('beforeunload', onLeave);
 	}, [dirty]);
 
-	const recordHref = projectHref(`/view/${slug}/${id}`);
+	const recordHref = withQuery(projectHref(`/view/${slug}/${id}`), stackOf(useSearchParams()));
 
 	// Paper: Infinite unless this field was last written on a page size (kept in this browser).
 	const sizeKey = `mint.docPage.${slug}.${field}`;

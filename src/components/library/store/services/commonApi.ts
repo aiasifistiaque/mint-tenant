@@ -85,6 +85,15 @@ export const userApi = mainApi.injectEndpoints({
 			providesTags: (result, error, { path, invalidate = [] }: any) => routeTags(path, ...invalidate),
 		}),
 
+		/**
+		 * The records before and after one, in its table's order: `query` is the
+		 * table's search, sort and filters (functions/recordStack). Null at the ends.
+		 */
+		getStack: builder.query<{ prev: string | null; next: string | null }, { path: string; id: string; query?: string }>({
+			query: ({ path, id, query }) => `${path}/get/stack/${id}${query ? `?${query}` : ''}`,
+			providesTags: (result, error, { path }) => routeTags(path),
+		}),
+
 		get: builder.query<any, { path: string; invalidate?: string[] }>({
 			query: ({ path, invalidate = [] }): any => `${path}`,
 			providesTags: (result, error, { path, invalidate = [] }: any) => routeTags(path, ...invalidate),
@@ -241,6 +250,7 @@ export const {
 	useGetFiltersQuery,
 	useGetSelectDataQuery,
 	useGetByIdQuery,
+	useGetStackQuery,
 	useGetDocumentHistoryQuery,
 	useUpdateByIdMutation,
 	usePublishRecordActionMutation,

@@ -19,6 +19,7 @@ import ViewTabTable from '../view-page/ViewTabTable';
 import RecordOverview from './RecordOverview';
 import useRecordView from './useRecordView';
 import { projectHref } from '../../../config/lib/constants/panel';
+import { useStackQuery, withQuery } from '../../../functions/recordStack';
 
 type Props = {
 	open: boolean;
@@ -54,6 +55,8 @@ const RecordDrawer: FC<Props> = ({ open, onClose, path, id, title, fields }) => 
 	const rv = useRecordView({ slug: path, id, skip: !open });
 	const { name, code, routeTitle, tabs, historyTotal, editProps, canEdit, editHref, status, updatedAt } = rv;
 	const updated = ago(updatedAt);
+	// Opened from a table: its filters and sort, for the full page's Previous / Next.
+	const stack = useStackQuery(path);
 
 	const [tab, setTab] = useState('overview');
 	useEffect(() => {
@@ -118,7 +121,7 @@ const RecordDrawer: FC<Props> = ({ open, onClose, path, id, title, fields }) => 
 						asChild
 						size='xs'
 						variant='outline'>
-						<NextLink href={projectHref(`/view/${path}/${id}`)}>
+						<NextLink href={withQuery(projectHref(`/view/${path}/${id}`), stack)}>
 							<ExternalLink size={13} />
 							Open full page
 						</NextLink>
@@ -128,7 +131,7 @@ const RecordDrawer: FC<Props> = ({ open, onClose, path, id, title, fields }) => 
 							asChild
 							size='xs'
 							variant='outline'>
-							<NextLink href={editHref}>
+							<NextLink href={withQuery(editHref, stack)}>
 								<Pencil size={13} />
 								Edit
 							</NextLink>

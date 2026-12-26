@@ -38,6 +38,7 @@ import { editPath, pagePath, projectHref, writePath } from '../../../../config/l
 import { stepsOf } from '../../../../create-page/steps/formSteps';
 import { meets } from '../../../../functions/fieldLocks';
 import AddRelatedDialog from './AddRelatedDialog';
+import { useStackQuery, withQuery } from '../../../../functions/recordStack';
 import { useDownloadPdf } from '../../../../pdf/DownloadPdf';
 import { DownloadFormatDialog, RichFormat, useDownloadRichText } from '../../../../utils/DownloadRichText';
 import { useGetPdfTemplatesQuery } from '../../../../store/services/pdfTemplatesApi';
@@ -156,6 +157,8 @@ const TableMenu: FC<TableMenuProps> = ({
 	// these item components used to need.
 	const [activeIndex, setActiveIndex] = useState<number | null>(null);
 	const closeActive = () => setActiveIndex(null);
+	// The table's filters and sort, for the record page's Previous / Next.
+	const stack = useStackQuery(path);
 	// Route builder → Row menu → "Download PDF" (docs/pdf-templates): straight to a file.
 	const { download: downloadPdf } = useDownloadPdf();
 	// Row menu → "Download document": one rich-text field of the row as Word, PDF,
@@ -273,7 +276,7 @@ const TableMenu: FC<TableMenuProps> = ({
 				return (
 					<MenuItem
 						key={i}
-						href={`${pagePath(path)}/${id}`}>
+						href={withQuery(`${pagePath(path)}/${id}`, stack)}>
 						{item?.title}
 					</MenuItem>
 				);
@@ -281,7 +284,7 @@ const TableMenu: FC<TableMenuProps> = ({
 				return (
 					<MenuItem
 						key={i}
-						href={projectHref(`/view/${path}/${id}`)}>
+						href={withQuery(projectHref(`/view/${path}/${id}`), stack)}>
 						{item?.title}
 					</MenuItem>
 				);

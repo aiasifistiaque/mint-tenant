@@ -3,12 +3,15 @@
 import PublishControls, { PublishBadge, nextScheduled } from '@/components/library/components/view/record/PublishControls';
 import React, { ReactNode, useEffect, useState } from 'react';
 import NextLink from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { Column, CreateModal, ViewTabTable, HistoryTimeline, Layout } from '@/components/library';
 import { ConsoleTabs, PageHeader } from '@/components/library/cl';
 import { Badge, Button, FlexProps, Tabs } from '@chakra-ui/react';
 import { Pencil } from 'lucide-react';
 import useRecordView from '@/components/library/components/view/record/useRecordView';
 import RecordOverview from '@/components/library/components/view/record/RecordOverview';
+import RecordStackNav from '@/components/library/components/view/record/RecordStackNav';
+import { stackOf, withQuery } from '@/components/library/functions/recordStack';
 import { StatusPill, ago } from '@/components/library/modals/CreateModal/CreateModal';
 import { HOME, IS_TENANT_PANEL, pagePath } from '@/components/library/config/lib/constants/panel';
 import RecordComments from '@/components/library/tenant/RecordComments';
@@ -56,6 +59,8 @@ export type RecordViewProps = {
  */
 const RecordView = ({ slug, id, tabs: ownTabs = [], title, badge, meta, actions, noEdit, children }: RecordViewProps) => {
 	const rv = useRecordView({ slug, id });
+	// The table's filters this record was opened under, kept through its edit page and back.
+	const stack = stackOf(useSearchParams());
 	const { name, code, recordTitle, routeTitle, single, drafts, tabs, historyTotal, editProps: modalProps, canEdit, editHref, status, updatedAt } = rv;
 	// Key-value fields (backend docs/key-values) get a tab each, after the page's own, with their own Edit;
 	// Overview leaves them out.
@@ -150,6 +155,14 @@ const RecordView = ({ slug, id, tabs: ownTabs = [], title, badge, meta, actions,
 						...(single ? [] : [{ href: pagePath(slug), title: routeTitle }]),
 						{ href: '#', title: recordTitle },
 					]}
+					beside={
+						single ? undefined : (
+							<RecordStackNav
+								slug={slug}
+								id={id}
+							/>
+						)
+					}
 					title={title || recordTitle}
 					badge={
 						badge ??
@@ -186,7 +199,7 @@ const RecordView = ({ slug, id, tabs: ownTabs = [], title, badge, meta, actions,
 									asChild
 									size='sm'
 									variant='outline'>
-									<NextLink href={editHref}>
+									<NextLink href={withQuery(editHref, stack)}>
 										<Pencil size={14} />
 										Edit
 									</NextLink>

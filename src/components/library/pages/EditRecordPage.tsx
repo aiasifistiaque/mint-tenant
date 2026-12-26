@@ -13,6 +13,7 @@ import { useGetByIdToEditQuery, useGetConfigQuery, useGetRouteQuery, useUpdateBy
 import { EmptyState, PageHeader } from '../cl';
 import { HOME, pagePath, projectHref } from '../config/lib/constants/panel';
 import { recalledTable } from './tableOrigin';
+import { stackOf, withQuery } from '../functions/recordStack';
 import { ago, recordLabel, singularOf } from '../modals/CreateModal/CreateModal';
 import { GuidelinesDialog, GuidelinesLink } from '../components/guidelines/Guidelines';
 import SteppedForm from '../create-page/steps/SteppedForm';
@@ -168,8 +169,9 @@ const EditRecordPage: FC<Props> = ({ route, id, frame: Wrap = Layout as Frame })
 	useEffect(() => {
 		if (recalled.current) return;
 		recalled.current = true;
-		const fromView = new URLSearchParams(window.location.search).get('from') === 'view';
-		setBack(fromView ? projectHref(`/view/${route}/${id}`) : recalledTable(route) || pagePath(route));
+		const params = new URLSearchParams(window.location.search);
+		// Back to the record with the filters it was opened under, so its Next still follows them.
+		setBack(params.get('from') === 'view' ? withQuery(projectHref(`/view/${route}/${id}`), stackOf(params)) : recalledTable(route) || pagePath(route));
 	}, [route, id]);
 
 	const [showGuidelines, setShowGuidelines] = useState(false);
