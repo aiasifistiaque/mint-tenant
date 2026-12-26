@@ -10,7 +10,7 @@ import { projectHref } from '../../../config/lib/constants/panel';
 import { stackOf, withQuery } from '../../../functions/recordStack';
 
 /**
- * Previous and Next beside a record's breadcrumb: through the records of the
+ * Previous and Next at the right end of a record's breadcrumb row: through the records of the
  * table it was opened from, under the search, filters and sort in the address
  * (recordStack.ts) — every record without them. Faded at either end. The open
  * tab stays open on the record it goes to.

@@ -6,7 +6,7 @@ import Crumbs from './Crumbs';
 
 type PageHeaderProps = {
 	breadcrumbs: { href: string; title: string }[];
-	/** Just right of the breadcrumb — a record's Previous / Next. */
+	/** At the right end of the breadcrumb's row — a record's Previous / Next. */
 	beside?: ReactNode;
 	title: ReactNode;
 	/** A StatusDot, a maintenance pill — sits inline with the title. */
@@ -23,6 +23,7 @@ const PageHeader: FC<PageHeaderProps> = ({ breadcrumbs, beside, title, badge, me
 		{beside ? (
 			<Flex
 				align='center'
+				justify='space-between'
 				gap={3}
 				minW={0}>
 				<Crumbs data={breadcrumbs} />
