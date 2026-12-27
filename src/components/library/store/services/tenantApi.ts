@@ -1155,6 +1155,18 @@ export type ChatbotSocial = {
 /** A new secret / token in appSecret / pageToken ('' keeps the saved one). */
 export type ChatbotSocialInput = { appId?: string; appSecret?: string; pageToken?: string; clearPageToken?: boolean; messenger?: boolean; instagram?: boolean };
 
+/** What disconnecting a Page or WhatsApp number could delete (backend docs/social-connect MB-11). */
+export type SocialChats = {
+	/** Its own saved chats, `older` ones included. */
+	chats: number;
+	/** Chats from before Mint noted where they came from, counted because nothing else is connected. */
+	older: number;
+	/** The same, when they could be another Page's or number's: they stay. */
+	unsure: number;
+	/** The person also wrote to another of the project's numbers: they stay. */
+	shared: number;
+	canDelete: boolean;
+};
 /** A Facebook Page connected through Mint's own Meta app, Mint Social (backend docs/social-connect). Never the token. */
 export type SocialPage = {
 	pageId: string;
@@ -1812,9 +1824,12 @@ export const tenantApi = mainApi.injectEndpoints({
 			query: ({ id, ...body }) => ({ url: `chatbot/whatsapp/numbers/${id}`, method: 'PATCH', body }),
 			invalidatesTags: ['tenant-wa-numbers'],
 		}),
-		disconnectWaNumber: builder.mutation<{ unsubscribed: boolean; numbers: WaNumber[] }, string>({
-			query: id => ({ url: `chatbot/whatsapp/numbers/${id}`, method: 'DELETE' }),
-			invalidatesTags: ['tenant-wa-numbers', 'history'],
+		getWaNumberChats: builder.query<SocialChats, string>({
+			query: id => `chatbot/whatsapp/numbers/${id}/chats`,
+		}),
+		disconnectWaNumber: builder.mutation<{ unsubscribed: boolean; deletedChats?: number; numbers: WaNumber[] }, { id: string; deleteChats?: boolean }>({
+			query: ({ id, deleteChats }) => ({ url: `chatbot/whatsapp/numbers/${id}`, method: 'DELETE', params: deleteChats ? { chats: 'delete' } : undefined }),
+			invalidatesTags: (_r, _e, { deleteChats }) => ['tenant-wa-numbers', 'history', ...(deleteChats ? routeTags('chat-conversations', 'chat-messages') : [])],
 		}),
 		/* ------------------------ Mint's own Meta app: Connect Facebook (backend docs/social-connect) */
 		getSocialPages: builder.query<{ pages: SocialPage[]; ready: boolean }, void>({
@@ -1839,9 +1854,12 @@ export const tenantApi = mainApi.injectEndpoints({
 			query: ({ pageId, ...body }) => ({ url: `chatbot/meta/pages/${pageId}`, method: 'PATCH', body }),
 			invalidatesTags: ['tenant-social-pages'],
 		}),
-		disconnectSocialPage: builder.mutation<{ pageId: string; unsubscribed: boolean; pages: SocialPage[] }, string>({
-			query: pageId => ({ url: `chatbot/meta/pages/${pageId}`, method: 'DELETE' }),
-			invalidatesTags: ['tenant-social-pages', 'history'],
+		getSocialPageChats: builder.query<SocialChats, string>({
+			query: pageId => `chatbot/meta/pages/${pageId}/chats`,
+		}),
+		disconnectSocialPage: builder.mutation<{ pageId: string; unsubscribed: boolean; deletedChats?: number; pages: SocialPage[] }, { pageId: string; deleteChats?: boolean }>({
+			query: ({ pageId, deleteChats }) => ({ url: `chatbot/meta/pages/${pageId}`, method: 'DELETE', params: deleteChats ? { chats: 'delete' } : undefined }),
+			invalidatesTags: (_r, _e, { deleteChats }) => ['tenant-social-pages', 'history', ...(deleteChats ? routeTags('chat-conversations', 'chat-messages') : [])],
 		}),
 		getChatbotSources: builder.query<{ doc: ChatbotSourceModel[] }, void>({
 			query: () => 'chatbot/sources',
@@ -2060,6 +2078,7 @@ export const {
 	useConnectSocialPagesMutation,
 	useUpdateSocialPageMutation,
 	useDisconnectSocialPageMutation,
+	useGetSocialPageChatsQuery,
 	useSaveChatbotMutation,
 	useSaveChatbotVoiceMutation,
 	useSaveVoiceKeyMutation,
@@ -2089,6 +2108,7 @@ export const {
 	useConnectWaNumberMutation,
 	useUpdateWaNumberMutation,
 	useDisconnectWaNumberMutation,
+	useGetWaNumberChatsQuery,
 	useTenantRegisterMutation,
 	useGetOrganizationQuery,
 	useUpdateOrganizationMutation,

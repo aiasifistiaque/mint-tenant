@@ -3,7 +3,7 @@
 import { FC, useEffect, useState } from 'react';
 import { Badge, Box, Button, Checkbox, Flex, Skeleton, Switch, Text } from '@chakra-ui/react';
 import { Facebook, Instagram, Plug, RefreshCw, Unplug } from 'lucide-react';
-import { Dialog, DialogBody, DialogCloseButton, DialogFooter, DialogHeader, DiscardButton, PromptDialog } from '@/components/library';
+import { Dialog, DialogBody, DialogCloseButton, DialogFooter, DialogHeader, DiscardButton } from '@/components/library';
 import { EmptyState, Panel, StatusDot } from '@/components/library/cl';
 import { styles } from '@/components/library/config';
 import GuideLink from '@/components/library/tenant/GuideLink';
@@ -11,12 +11,14 @@ import { toaster } from '@/components/ui/toaster';
 import {
 	useConnectSocialPagesMutation,
 	useDisconnectSocialPageMutation,
+	useGetSocialPageChatsQuery,
 	useGetSocialConnectUrlMutation,
 	useGetSocialPagesQuery,
 	useGetSocialPendingQuery,
 	useUpdateSocialPageMutation,
 	type SocialPage,
 } from '@/components/library/store/services/tenantApi';
+import DisconnectDialog from './DisconnectDialog';
 
 /**
  * Connect Facebook (backend docs/social-connect MB-06): the project's Pages through Mint's own Meta app, Mint Social.
@@ -205,6 +207,7 @@ const PageRow: FC<{ page: SocialPage }> = ({ page }) => {
 	const [update, { isLoading: saving }] = useUpdateSocialPageMutation();
 	const [disconnect, { isLoading: removing }] = useDisconnectSocialPageMutation();
 	const [confirm, setConfirm] = useState(false);
+	const { data: chats, isFetching: counting, isError: countFailed } = useGetSocialPageChatsQuery(page.pageId, { skip: !confirm, refetchOnMountOrArgChange: true });
 	const state = stateOf(page);
 
 	const set = async (patch: { messenger?: boolean; instagram?: boolean }) => {
@@ -305,22 +308,25 @@ const PageRow: FC<{ page: SocialPage }> = ({ page }) => {
 					</Flex>
 				</Box>
 			</Flex>
-			<PromptDialog
+			<DisconnectDialog
 				open={confirm}
 				onClose={() => setConfirm(false)}
-				onConfirm={async () => {
+				onConfirm={async deleteChats => {
 					try {
-						await disconnect(page.pageId).unwrap();
+						const out = await disconnect({ pageId: page.pageId, deleteChats }).unwrap();
 						setConfirm(false);
+						if (deleteChats) toaster.create({ type: 'success', title: `Disconnected, and ${out.deletedChats === 1 ? '1 chat' : `${out.deletedChats || 0} chats`} deleted` });
 					} catch (e: any) {
 						toaster.create({ type: 'error', title: e?.data?.message || 'Not disconnected — try again.' });
 					}
 				}}
 				title={`Disconnect ${page.pageName || 'this Page'}?`}
-				description='The bot stops answering its Messenger and Instagram messages. Past chats stay in Chat conversations. You can connect it again any time.'
-				confirmLabel='Disconnect'
+				description='The bot stops answering its Messenger and Instagram messages. You can connect it again any time.'
+				what='this Page'
+				app='Facebook or Instagram'
+				chats={countFailed ? undefined : chats}
+				counting={counting}
 				loading={removing}
-				loadingText='Disconnecting'
 			/>
 		</Box>
 	);

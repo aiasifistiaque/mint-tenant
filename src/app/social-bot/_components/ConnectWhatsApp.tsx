@@ -3,7 +3,7 @@
 import { FC, useEffect, useRef, useState } from 'react';
 import { Badge, Box, Button, Field, Flex, Input, RadioGroup, Skeleton, Switch, Text } from '@chakra-ui/react';
 import { MessageCircle, Plug, RefreshCw, Unplug } from 'lucide-react';
-import { Dialog, DialogBody, DialogCloseButton, DialogFooter, DialogHeader, DiscardButton, PromptDialog } from '@/components/library';
+import { Dialog, DialogBody, DialogCloseButton, DialogFooter, DialogHeader, DiscardButton } from '@/components/library';
 import { EmptyState, Panel, StatusDot } from '@/components/library/cl';
 import { styles } from '@/components/library/config';
 import GuideLink from '@/components/library/tenant/GuideLink';
@@ -11,6 +11,7 @@ import { toaster } from '@/components/ui/toaster';
 import {
 	useConnectWaNumberMutation,
 	useDisconnectWaNumberMutation,
+	useGetWaNumberChatsQuery,
 	useGetWaConnectQuery,
 	useGetWaNumbersQuery,
 	useGetWaPendingQuery,
@@ -18,6 +19,7 @@ import {
 	useWaSignupMutation,
 	type WaNumber,
 } from '@/components/library/store/services/tenantApi';
+import DisconnectDialog from './DisconnectDialog';
 import { help, when } from './parts';
 
 /**
@@ -212,6 +214,7 @@ const NumberRow: FC<{ n: WaNumber }> = ({ n }) => {
 	const [update, { isLoading: saving }] = useUpdateWaNumberMutation();
 	const [disconnect, { isLoading: removing }] = useDisconnectWaNumberMutation();
 	const [confirm, setConfirm] = useState(false);
+	const { data: chats, isFetching: counting, isError: countFailed } = useGetWaNumberChatsQuery(n.phoneNumberId, { skip: !confirm, refetchOnMountOrArgChange: true });
 	const state = stateOf(n);
 
 	const setOn = async (on: boolean) => {
@@ -290,22 +293,25 @@ const NumberRow: FC<{ n: WaNumber }> = ({ n }) => {
 					Disconnect
 				</Button>
 			</Flex>
-			<PromptDialog
+			<DisconnectDialog
 				open={confirm}
 				onClose={() => setConfirm(false)}
-				onConfirm={async () => {
+				onConfirm={async deleteChats => {
 					try {
-						await disconnect(n.phoneNumberId).unwrap();
+						const out = await disconnect({ id: n.phoneNumberId, deleteChats }).unwrap();
 						setConfirm(false);
+						if (deleteChats) toaster.create({ type: 'success', title: `Disconnected, and ${out.deletedChats === 1 ? '1 chat' : `${out.deletedChats || 0} chats`} deleted` });
 					} catch (e: any) {
 						toaster.create({ type: 'error', title: e?.data?.message || 'Not disconnected — try again.' });
 					}
 				}}
 				title={`Disconnect ${n.number || 'this number'}?`}
-				description='The bot stops answering its WhatsApp messages. The number stays yours in Meta, and past chats stay in Chat conversations. You can connect it again any time.'
-				confirmLabel='Disconnect'
+				description='The bot stops answering its WhatsApp messages. The number stays yours in Meta, and you can connect it again any time.'
+				what='this number'
+				app='WhatsApp'
+				chats={countFailed ? undefined : chats}
+				counting={counting}
 				loading={removing}
-				loadingText='Disconnecting'
 			/>
 		</Box>
 	);
