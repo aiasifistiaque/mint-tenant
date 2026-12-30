@@ -73,7 +73,7 @@ export type MarketingContact = {
 	groups: string[];
 	sms: Consent;
 	mail: Consent;
-	source: { how: 'typed' | 'import' | 'page'; file?: string; route?: string; record?: string };
+	source: { how: 'typed' | 'import' | 'page'; file?: string; route?: string; title?: string; record?: string };
 	lastSmsAt: string | null;
 	lastClickAt: string | null;
 	createdAt: string;

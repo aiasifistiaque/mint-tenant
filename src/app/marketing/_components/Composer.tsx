@@ -202,11 +202,11 @@ const CheckStep: FC<{ view: MarketingView; id: string; draft: Draft; go: (step: 
 	);
 };
 
-const Composer: FC<{ view: MarketingView; campaign?: Campaign | null }> = ({ view, campaign }) => {
+const Composer: FC<{ view: MarketingView; campaign?: Campaign | null; startAt?: number }> = ({ view, campaign, startAt }) => {
 	const router = useRouter();
 	const tz = view.business.timeZone;
 	const query = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search);
-	const [step, setStep] = useState(() => Math.min(3, Math.max(0, Number(query?.get('step')) || 0)));
+	const [step, setStep] = useState(() => startAt ?? Math.min(3, Math.max(0, Number(query?.get('step')) || 0)));
 	const [id, setId] = useState(campaign?._id || '');
 	const [draft, setDraft] = useState<Draft>(() => {
 		// From the calendar: a day already picked.

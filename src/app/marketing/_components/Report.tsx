@@ -215,7 +215,7 @@ const Report: FC<{ view: MarketingView; c: CampaignReport }> = ({ view, c }) => 
 						<StatTile label='Sent' value={num(n.sent)} hint={`of ${people(n.people)}`} />
 						<StatTile label='Opened a link' value={c.links.length ? num(n.clicked) : 'No link'} hint={c.links.length ? `${share(n.clicked, n.sent)} of those sent` : 'Add one next time to see who’s interested'} />
 						<StatTile label='Stopped your SMS' value={num(n.stopped)} hint={share(n.stopped, n.sent)} />
-						<StatTile label='Didn’t go' value={num(n.failed + n.unsure)} hint={n.unsure ? `${num(n.unsure)} not sure` : n.failed ? 'See why below' : 'Everything went out'} />
+						<StatTile label='Didn’t go' value={num(n.failed + n.unsure)} hint={n.unsure ? `${num(n.unsure)} not sure` : n.failed ? 'See why below' : c.status === 'sent' ? 'Everything went out' : 'None so far'} />
 						<StatTile label='Cost' value={c.price ? money(c.cost, c.currency) : num(n.parts)} hint={plural(n.parts, 'SMS', 'SMS')} />
 					</Grid>
 					<Text fontSize='12px' color='fg.muted'>

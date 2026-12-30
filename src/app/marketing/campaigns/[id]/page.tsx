@@ -1,6 +1,6 @@
 'use client';
 
-import { FC } from 'react';
+import { FC, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Skeleton } from '@chakra-ui/react';
 import { EmptyState, Panel } from '@/components/library/cl';
@@ -20,6 +20,11 @@ const Campaign: FC<{ view: MarketingView; id: string }> = ({ view, id }) => {
 	const near = status === 'scheduled' && !!first.data?.sendAt && new Date(first.data.sendAt).getTime() - Date.now() < 3 * 60_000;
 	useGetMarketingCampaignQuery(id, { pollingInterval: status === 'sending' || near ? 3000 : status === 'scheduled' ? 30_000 : 0, skipPollingIfUnfocused: true });
 	const c = first.data;
+	// Undone or cancelled while it's looked at: back on the last step, where Send was pressed.
+	const [wasOut, setWasOut] = useState(false);
+	useEffect(() => {
+		if (status && status !== 'draft') setWasOut(true);
+	}, [status]);
 	if (first.isLoading) return <Skeleton h='260px' />;
 	if (!c)
 		return (
@@ -32,7 +37,7 @@ const Campaign: FC<{ view: MarketingView; id: string }> = ({ view, id }) => {
 	return (
 		<>
 			{c.askedBy && <Note>{c.askedBy} asks you to send this. Look it over, then send it from the last step.</Note>}
-			<Composer key={c._id} view={view} campaign={c} />
+			<Composer key={c._id} view={view} campaign={c} startAt={wasOut ? 3 : undefined} />
 		</>
 	);
 };

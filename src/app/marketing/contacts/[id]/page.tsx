@@ -27,7 +27,7 @@ const Fact: FC<{ name: string; children: ReactNode }> = ({ name, children }) => 
 );
 
 const HOW: Record<string, string> = { typed: 'set by hand', import: 'from an imported list', page: 'from a page', link: 'with the link in an SMS' };
-const from = (c: MarketingContact) => (c.source.how === 'import' ? `Imported${c.source.file ? ` from ${c.source.file}` : ''}` : c.source.how === 'page' ? `From the page ${c.source.route || ''}` : 'Added by hand');
+const from = (c: MarketingContact) => (c.source.how === 'import' ? `Imported${c.source.file ? ` from ${c.source.file}` : ''}` : c.source.how === 'page' ? `From the page ${c.source.title || c.source.route || ''}` : 'Added by hand');
 
 const Contact: FC<{ view: MarketingView; id: string }> = ({ view, id }) => {
 	const router = useRouter();
