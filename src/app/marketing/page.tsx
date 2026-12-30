@@ -1,0 +1,184 @@
+'use client';
+
+import { FC, useState } from 'react';
+import NextLink from 'next/link';
+import { Box, Flex, Grid, Link, SegmentGroup, Skeleton, Text } from '@chakra-ui/react';
+import { ErrorState, Panel, StatTile } from '@/components/library/cl';
+import { projectHref } from '@/components/library/config/lib/constants/panel';
+import { ColumnChart } from '@/components/library/dashboard/charts';
+import { useGetMarketingDashboardQuery } from '@/components/library/store/services/marketingApi';
+import type { Campaign, MarketingView } from '@/components/library/store/services/marketingApi';
+import Calendar from './_components/Calendar';
+import { NewCampaign, whenOf } from './_components/campaigns';
+import { LinkButton, MarketingPage, Note, StatusBadge } from './_components/ui';
+import { errorText, money, num, people, share } from './_lib/format';
+
+/** Marketing's dashboard (backend docs/marketing/EMAIL_SMS.md §6, ES-08): what needs doing, how it's going, what's coming. */
+
+/** Against the same number of days before: "Up 12%, was 1,200". */
+const change = (now: number, before: number, show: (n: number) => string = num) => {
+	if (!before) return now ? `Was ${show(0)} before` : 'None yet';
+	const p = Math.round(((now - before) / before) * 100);
+	return p === 0 ? 'Same as before' : `${p > 0 ? 'Up' : 'Down'} ${num(Math.abs(p))}%, was ${show(before)}`;
+};
+
+const Row: FC<{ c: Campaign; tz: string }> = ({ c, tz }) => (
+	<Link asChild display='block' px={4} py={2.5} borderBottomWidth='1px' borderColor='border.muted' _last={{ borderBottomWidth: 0 }} _hover={{ textDecoration: 'none', bg: 'bg.subtle' }}>
+		<NextLink href={projectHref(`/marketing/campaigns/${c._id}`)}>
+			<Flex justify='space-between' gap={3} align='center'>
+				<Box minW={0}>
+					<Text fontSize='13px' fontWeight='500' truncate>
+						{c.name}
+					</Text>
+					<Text fontSize='12px' color='fg.muted' truncate>
+						{whenOf(c, tz)}
+						{c.startedAt ? `, ${num(c.counts.sent)} sent${c.counts.clicked ? `, ${share(c.counts.clicked, c.counts.sent)} opened a link` : ''}` : c.estimate ? `, ${people(c.estimate.people)}` : ''}
+					</Text>
+				</Box>
+				<StatusBadge status={c.status} />
+			</Flex>
+		</NextLink>
+	</Link>
+);
+
+const Empty: FC<{ children: React.ReactNode }> = ({ children }) => (
+	<Text fontSize='13px' color='fg.muted' px={4} py={4}>
+		{children}
+	</Text>
+);
+
+/** Before the first campaign: the two things to do. */
+const Start: FC<{ view: MarketingView; contacts: number }> = ({ view, contacts }) => (
+	<Grid templateColumns={{ base: '1fr', md: '1fr 1fr' }} gap={4}>
+		<Panel title='1. Add your contacts'>
+			<Text fontSize='13px' color='fg.muted' mb={4}>
+				{contacts ? `You have ${num(contacts)}. Add more whenever you like.` : 'From Excel, from a page here like Customers, or one at a time.'}
+			</Text>
+			{view.can.write && (
+				<LinkButton href={contacts ? '/marketing/contacts' : '/marketing/contacts?import=1'} variant={contacts ? 'outline' : 'solid'}>
+					{contacts ? 'Open Contacts' : 'Import a list'}
+				</LinkButton>
+			)}
+		</Panel>
+		<Panel title='2. Write your first SMS'>
+			<Text fontSize='13px' color='fg.muted' mb={4}>
+				Choose who gets it, write it, and send it now or later. You see the cost first.
+			</Text>
+			{view.can.write && (
+				<LinkButton href='/marketing/campaigns/new' variant={contacts ? 'solid' : 'outline'}>
+					Write an SMS
+				</LinkButton>
+			)}
+		</Panel>
+	</Grid>
+);
+
+const Dashboard: FC<{ view: MarketingView }> = ({ view }) => {
+	const tz = view.business.timeZone;
+	const [days, setDays] = useState(30);
+	const { data: d, error, isLoading, isFetching, refetch } = useGetMarketingDashboardQuery(days, { pollingInterval: 60_000, skipPollingIfUnfocused: true, refetchOnMountOrArgChange: true });
+	if (isLoading) return <Skeleton h='320px' />;
+	if (!d) return <ErrorState error={error} message={errorText(error)} onRetry={refetch} />;
+	const balance = d.balance && d.balance.amount !== null ? d.balance.amount : null;
+	return (
+		<>
+			{d.attention.map(a => (
+				<Note
+					key={a.text}
+					tone={a.kind === 'asked' ? 'info' : 'warning'}
+					action={
+						a.href === '/marketing/settings' && !view.can.setup ? undefined : (
+							<LinkButton href={a.href} size='xs' variant='outline'>
+								{a.action}
+							</LinkButton>
+						)
+					}>
+					{a.text}
+				</Note>
+			))}
+			{d.fresh && <Start view={view} contacts={d.contacts} />}
+			{!d.fresh && (
+				<>
+					<Flex justify='flex-end'>
+						<SegmentGroup.Root size='xs' value={String(days)} onValueChange={e => setDays(Number(e.value))}>
+							<SegmentGroup.Indicator />
+							<SegmentGroup.Items items={[7, 30, 90].map(n => ({ value: String(n), label: `${n} days` }))} />
+						</SegmentGroup.Root>
+					</Flex>
+					<Grid templateColumns='repeat(auto-fit, minmax(165px, 1fr))' gap={3} opacity={isFetching ? 0.7 : 1}>
+						<StatTile label='SMS sent' value={num(d.now.messages)} hint={change(d.now.messages, d.before.messages)} />
+						<StatTile label='Opened a link' value={num(d.now.clicked)} hint={d.now.messages ? `${share(d.now.clicked, d.now.messages)} of those sent` : change(0, 0)} />
+						<StatTile label='Stopped your SMS' value={num(d.now.stopped)} hint={d.now.messages ? `${share(d.now.stopped, d.now.messages)} of those sent` : change(0, 0)} />
+						<StatTile label='Spent' value={money(d.now.cost, d.currency)} hint={change(d.now.cost, d.before.cost, n => money(n, d.currency))} />
+						<StatTile label='People you can text' value={num(d.reach)} hint={`${num(d.now.added)} added in ${days} days`} href={projectHref('/marketing/contacts')} />
+						{balance !== null && <StatTile label='SMS balance' value={money(balance, d.currency)} hint={view.sms?.name} />}
+					</Grid>
+					<Panel title='SMS sent each day'>
+						<ColumnChart points={d.series.map(s => ({ key: s.day, value: s.messages }))} interval='day' format={num} title='SMS sent each day' height={180} />
+					</Panel>
+				</>
+			)}
+			<Grid templateColumns={{ base: '1fr', xl: 'minmax(0, 1.6fr) minmax(0, 1fr)' }} gap={4} alignItems='start'>
+				<Calendar view={view} small />
+				<Flex direction='column' gap={4} minW={0}>
+					<Panel flush title='Coming up'>
+						{d.open.length ? d.open.map(c => <Row key={c._id} c={c} tz={tz} />) : <Empty>Nothing is scheduled.</Empty>}
+					</Panel>
+					{!d.fresh && (
+						<Panel flush title='Last campaigns'>
+							{d.last.length ? d.last.map(c => <Row key={c._id} c={c} tz={tz} />) : <Empty>Nothing sent yet.</Empty>}
+						</Panel>
+					)}
+				</Flex>
+			</Grid>
+			{(d.links.length > 0 || d.groups.length > 0) && (
+				<Grid templateColumns={{ base: '1fr', md: 'repeat(auto-fit, minmax(300px, 1fr))' }} gap={4} alignItems='start'>
+					{d.links.length > 0 && (
+						<Panel flush title='Links people opened most' subtitle='From your last campaigns'>
+							{d.links.map(l => (
+								<Flex key={`${l.id}${l.url}`} justify='space-between' gap={3} px={4} py={2.5} borderBottomWidth='1px' borderColor='border.muted' _last={{ borderBottomWidth: 0 }}>
+									<Box minW={0}>
+										<Text fontSize='13px' truncate title={l.url}>
+											{l.url.replace(/^https?:\/\//, '')}
+										</Text>
+										<Text fontSize='12px' color='fg.muted' truncate>
+											{l.campaign}
+										</Text>
+									</Box>
+									<Text fontSize='13px' whiteSpace='nowrap'>
+										{people(l.people)}
+									</Text>
+								</Flex>
+							))}
+						</Panel>
+					)}
+					{d.groups.length > 0 && (
+						<Panel flush title='Groups that open your links' subtitle='From your last campaigns'>
+							{d.groups.map(g => (
+								<Flex key={g._id} justify='space-between' gap={3} px={4} py={2.5} borderBottomWidth='1px' borderColor='border.muted' _last={{ borderBottomWidth: 0 }}>
+									<Text fontSize='13px' truncate>
+										{g.name}
+									</Text>
+									<Text fontSize='13px' whiteSpace='nowrap'>
+										{share(g.clicked, g.sent)}{' '}
+										<Text as='span' color='fg.muted' fontSize='12px'>
+											of {num(g.sent)}
+										</Text>
+									</Text>
+								</Flex>
+							))}
+						</Panel>
+					)}
+				</Grid>
+			)}
+		</>
+	);
+};
+
+export default function MarketingDashboardPage() {
+	return (
+		<MarketingPage title='Marketing' path='marketing' guide='marketing-dashboard' actions={view => <NewCampaign view={view} />}>
+			{view => <Dashboard view={view} />}
+		</MarketingPage>
+	);
+}

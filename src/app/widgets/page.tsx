@@ -10,6 +10,7 @@ import GuideLink from '@/components/library/tenant/GuideLink';
 import { toaster } from '@/components/ui/toaster';
 import { useGetWidgetsAuthQuery, useGetWidgetsQuery, useGetWidgetsShopQuery, useSaveWidgetsMutation } from '@/components/library/store/services/tenantApi';
 import type { WidgetTheme, WidgetType, WidgetsView } from '@/components/library/store/services/tenantApi';
+import MarketingCard from './_components/MarketingCard';
 import ShopPanel from './_components/ShopPanel';
 import WidgetWizard, { shopMissing } from './_components/WidgetWizard';
 import { Code, SHOP_WIDGETS, SnippetHelp, help, isAdded, label } from './_components/parts';
@@ -19,7 +20,7 @@ import { Code, SHOP_WIDGETS, SnippetHelp, help, isAdded, label } from './_compon
  * until a widget is added: "Add a widget" walks through a setup wizard
  * (WidgetWizard) — which widget, what it needs, its options and texts, a
  * review — and the added ones are listed here to switch on and off, edit or
- * remove. Once there's one: the script a site adds, the look they share and,
+ * remove. Marketing (MarketingCard) is the one for the team. Once there's one: the script a site adds, the look they share and,
  * with a selling widget, the Shop. Backend: routes-tenant/widgets.router.ts;
  * the catalogue is the backend's WIDGET_TYPES. Building permission (`build`).
  */
@@ -230,6 +231,13 @@ export default function WidgetsPage() {
 		window.history.replaceState(null, '', window.location.pathname);
 	}, [!!data, !!auth || authMissing]);
 	const [removal, setRemoval] = useState<WidgetType | null>(null);
+	// /widgets?setup=marketing (the Marketing pages, while it's off), or Marketing picked in Add a widget.
+	const [marketing, setMarketing] = useState(false);
+	useEffect(() => {
+		if (new URLSearchParams(window.location.search).get('setup') !== 'marketing') return;
+		setMarketing(true);
+		window.history.replaceState(null, '', window.location.pathname);
+	}, []);
 
 	// Added widgets, in the order they were added.
 	const added = useMemo(
@@ -269,7 +277,7 @@ export default function WidgetsPage() {
 		<Button
 			size='sm'
 			onClick={() => setWizard({ editing: null })}
-			disabled={!data || added.length === data.catalog.length}>
+			disabled={!data}>
 			<Plus size={15} />
 			Add a widget
 		</Button>
@@ -346,12 +354,20 @@ export default function WidgetsPage() {
 						{selling && <ShopPanel />}
 					</>
 				)}
+				<MarketingCard
+					open={marketing}
+					onOpened={() => setMarketing(false)}
+				/>
 			</Flex>
 
 			{data && wizard && (
 				<WidgetWizard
 					open
 					onClose={() => setWizard(null)}
+					onMarketing={() => {
+						setWizard(null);
+						setMarketing(true);
+					}}
 					data={data}
 					editing={wizard.editing}
 					start={wizard.start}

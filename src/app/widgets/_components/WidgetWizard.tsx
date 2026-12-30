@@ -3,6 +3,7 @@
 import { FC, useEffect, useMemo, useState } from 'react';
 import { Badge, Box, Button, Dialog, Flex, Grid, Input, Portal, Switch, Text } from '@chakra-ui/react';
 import { Check } from 'lucide-react';
+import { useGetMarketingQuery } from '@/components/library/store/services/marketingApi';
 import { AlertDialogContent, AlertDialogHeader, ModalFooter } from '@/components/library';
 import GuideLink from '@/components/library/tenant/GuideLink';
 import { toaster } from '@/components/ui/toaster';
@@ -95,6 +96,8 @@ export const shopMissing = (name: string, shop?: ShopView) => {
 type Props = {
 	open: boolean;
 	onClose: () => void;
+	/** Marketing was picked: it has a set-up of its own (MarketingCard). */
+	onMarketing?: () => void;
 	data: WidgetsView;
 	/** An added widget's name: edit it (no picker). */
 	editing?: string | null;
@@ -109,7 +112,7 @@ type Props = {
 	currency?: string;
 };
 
-const WidgetWizard: FC<Props> = ({ open, onClose, data, editing, start, shop, auth, authMissing, projectKey, currency }) => {
+const WidgetWizard: FC<Props> = ({ open, onClose, onMarketing, data, editing, start, shop, auth, authMissing, projectKey, currency }) => {
 	const [name, setName] = useState('');
 	const [step, setStep] = useState(0);
 	const [value, setValue] = useState<WidgetSettings | null>(null);
@@ -119,6 +122,7 @@ const WidgetWizard: FC<Props> = ({ open, onClose, data, editing, start, shop, au
 	const [save, saving] = useSaveWidgetsMutation();
 	const [saveAuth, savingAuth] = useSaveWidgetsAuthMutation();
 
+	const { data: marketing } = useGetMarketingQuery();
 	const type: WidgetType | undefined = data.catalog.find(t => t.name === name);
 	const steps = stepsOf(name, !!editing);
 	const at = steps[step];
@@ -243,6 +247,29 @@ const WidgetWizard: FC<Props> = ({ open, onClose, data, editing, start, shop, au
 												{name === t.name && <Check size={15} />}
 											</Flex>
 										))}
+										{onMarketing && marketing?.can?.setup && marketing.status === 'none' && (
+											<Box
+												as='button'
+												onClick={onMarketing}
+												p={3}
+												textAlign='left'
+												borderWidth='1px'
+												borderColor='border'
+												borderRadius='lg'
+												_hover={{ borderColor: 'fg.muted' }}>
+												<Text
+													fontSize='13.5px'
+													fontWeight='500'>
+													Marketing
+												</Text>
+												<Text
+													fontSize='12px'
+													color='fg.muted'
+													lineHeight='1.5'>
+													SMS campaigns to your customers, with contacts, a calendar and a dashboard. For your team, not your website.
+												</Text>
+											</Box>
+										)}
 										{COMING.map(c => (
 											<Box
 												key={c.title}

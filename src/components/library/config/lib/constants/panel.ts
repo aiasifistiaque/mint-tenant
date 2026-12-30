@@ -45,6 +45,8 @@ export const PROJECT_PAGES = new Set([
 	// The project's AI chatbot (backend docs/chatbot), and the same bot on Messenger and Instagram.
 	'chatbot',
 	'social-bot',
+	// SMS (and later email) marketing, once its widget is on (backend docs/marketing/EMAIL_SMS.md).
+	'marketing',
 	// Hidden test page for the RunPod Qwen model (not in any menu).
 	'run-ai',
 ]);
