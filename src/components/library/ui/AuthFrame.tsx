@@ -388,7 +388,7 @@ const BrandBand: FC = () => (
 			letterSpacing='0.16em'
 			textTransform='uppercase'
 			css={{ color: 'rgb(250 248 241 / 0.45) !important' }}>
-			© {new Date().getFullYear()} MINT · mintapp.shop
+			© {new Date().getFullYear()} MINT · mintapp.dev
 		</Text>
 	</Flex>
 );

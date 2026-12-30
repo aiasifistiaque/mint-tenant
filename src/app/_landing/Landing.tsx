@@ -10,13 +10,13 @@ import { AUTH_MONO, BRAND_GRADIENT, INK_BAND, SITE_STYLE, Wordmark, brandButton 
 
 /**
  * The tenant panel's public landing page (/). The marketing website
- * (mintapp.shop) tells the whole story, so this is just the basics: what you
+ * (mintapp.dev) tells the whole story, so this is just the basics: what you
  * can build, how to start, and the way in — sign up or log in, or straight to
  * the dashboard (HOME) when already signed in. Drawn like the website and the
  * sign-in pages (AuthFrame's palette and type).
  */
 
-const WEBSITE_URL = (process.env.NEXT_PUBLIC_WEBSITE_URL || 'https://mintapp.shop').replace(/\/+$/, '');
+const WEBSITE_URL = (process.env.NEXT_PUBLIC_WEBSITE_URL || 'https://mintapp.dev').replace(/\/+$/, '');
 
 const MAX_W = '1120px';
 const PX = { base: 4, md: 8 };
@@ -532,7 +532,7 @@ const FinalBand: FC<{ signedIn: boolean }> = ({ signedIn }) => (
 /* ---------------------------------------------------------------- footer */
 
 const FOOTER_LINKS = [
-	{ href: WEBSITE_URL, label: 'mintapp.shop', external: true },
+	{ href: WEBSITE_URL, label: 'mintapp.dev', external: true },
 	{ href: DOCS_URL, label: 'Guides', external: true },
 	{ href: '/terms', label: 'Terms' },
 	{ href: '/privacy-policy', label: 'Privacy' },

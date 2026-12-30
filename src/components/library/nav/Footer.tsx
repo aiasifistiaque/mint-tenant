@@ -30,7 +30,7 @@ const TENANT_LINKS: { label: string; href: string }[] = [
 
 export const FOOTER_LINKS = IS_TENANT_PANEL ? TENANT_LINKS : ADMIN_LINKS;
 
-const COMPANY = { name: 'MINT', href: 'https://mintapp.shop' };
+const COMPANY = { name: 'MINT', href: 'https://mintapp.dev' };
 
 const PX = { base: padding.BASE, md: padding.MD, lg: padding.LG };
 
