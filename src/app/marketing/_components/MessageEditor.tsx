@@ -22,8 +22,8 @@ import { Note, help } from './ui';
 const SAMPLE: Person = { name: 'Rahim Uddin', phone: '01712-345678', email: 'rahim@example.com' };
 
 /** Someone real from their contacts, so the preview shows a true name. */
-export const usePreviewPerson = (): Person => {
-	const { data } = useGetMarketingContactsQuery({ sms: 'yes', limit: 1 });
+export const usePreviewPerson = (channel: 'sms' | 'email' = 'sms'): Person => {
+	const { data } = useGetMarketingContactsQuery({ [channel === 'email' ? 'mail' : 'sms']: 'yes', limit: 1 });
 	const c = data?.doc[0];
 	return c ? { name: c.name, phone: c.phoneText, email: c.email, details: c.details } : SAMPLE;
 };

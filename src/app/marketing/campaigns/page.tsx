@@ -6,9 +6,9 @@ import { Box, Flex, Text } from '@chakra-ui/react';
 import { DataTable, Dropdown, EmptyState, ErrorState, FilterInput, Panel, TableSkeleton } from '@/components/library/cl';
 import { projectHref } from '@/components/library/config/lib/constants/panel';
 import { useGetMarketingCampaignsQuery } from '@/components/library/store/services/marketingApi';
-import type { MarketingView } from '@/components/library/store/services/marketingApi';
+import type { Campaign, MarketingView } from '@/components/library/store/services/marketingApi';
 import { NewCampaign, whenOf } from '../_components/campaigns';
-import { MarketingPage, Pager, STATUS, StatusBadge } from '../_components/ui';
+import { ChannelIcon, MarketingPage, Pager, STATUS, StatusBadge } from '../_components/ui';
 import { errorText, num, plural, share } from '../_lib/format';
 
 /** Marketing → Campaigns: every one, newest first (backend docs/marketing/EMAIL_SMS.md ES-07). */
@@ -19,8 +19,10 @@ const List: FC<{ view: MarketingView }> = ({ view }) => {
 	const [typed, setTyped] = useState('');
 	const [search, setSearch] = useState('');
 	const [status, setStatus] = useState('');
+	const [channel, setChannel] = useState('');
+	const both = view.channels.sms && view.channels.email;
 	const [page, setPage] = useState(1);
-	const { data, isLoading, error, refetch } = useGetMarketingCampaignsQuery({ search, status, page });
+	const { data, isLoading, error, refetch } = useGetMarketingCampaignsQuery({ search, status, channel, page });
 	useEffect(() => {
 		const t = setTimeout(() => {
 			setSearch(typed.trim());
@@ -28,7 +30,7 @@ const List: FC<{ view: MarketingView }> = ({ view }) => {
 		}, 300);
 		return () => clearTimeout(t);
 	}, [typed]);
-	const filtered = !!(search || status);
+	const filtered = !!(search || status || channel);
 	if (!isLoading && !error && !data?.total && !filtered)
 		return (
 			<Panel>
@@ -52,6 +54,23 @@ const List: FC<{ view: MarketingView }> = ({ view }) => {
 							items={[{ value: '', label: 'Any status' }, ...Object.entries(STATUS).map(([value, s]) => ({ value, label: s.label }))]}
 						/>
 					</Box>
+					{(both || channel) && (
+						<Box w='150px'>
+							<Dropdown
+								size='sm'
+								value={channel}
+								onChange={v => {
+									setChannel(v);
+									setPage(1);
+								}}
+								items={[
+									{ value: '', label: 'SMS and email' },
+									{ value: 'sms', label: 'SMS' },
+									{ value: 'email', label: 'Email' },
+								]}
+							/>
+						</Box>
+					)}
 				</Flex>
 			}
 			actions={<Text fontSize='12px' color='fg.muted'>{data ? plural(data.total, 'campaign') : ''}</Text>}>
@@ -71,19 +90,25 @@ const List: FC<{ view: MarketingView }> = ({ view }) => {
 							key: 'name',
 							label: 'Campaign',
 							render: c => (
-								<Box minW={0}>
-									<Text fontSize='inherit' fontWeight='500' truncate>
-										{c.name || 'Untitled'}
-									</Text>
-									<Text fontSize='12px' color='fg.muted' truncate>
-										{c.text || 'Nothing written yet'}
-									</Text>
-								</Box>
+								<Flex gap={2.5} minW={0} align='flex-start'>
+									<Box color='fg.muted' mt='3px'>
+										<ChannelIcon channel={c.channel} />
+									</Box>
+									<Box minW={0}>
+										<Text fontSize='inherit' fontWeight='500' truncate>
+											{c.name || 'Untitled'}
+										</Text>
+										<Text fontSize='12px' color='fg.muted' truncate>
+											{(c.channel === 'email' ? c.subject : c.text) || 'Nothing written yet'}
+										</Text>
+									</Box>
+								</Flex>
 							),
 						},
 						{ key: 'status', label: 'Status', render: c => <StatusBadge status={c.status} /> },
 						{ key: 'when', label: 'When', render: c => <Text fontSize='inherit' color='fg.muted'>{whenOf(c, tz)}</Text> },
 						{ key: 'sent', label: 'Sent', numeric: true, render: c => (c.startedAt ? num(c.counts.sent) : c.estimate ? `${num(c.estimate.people)} planned` : '') },
+						...(view.channels.email ? [{ key: 'opened', label: 'Opened', numeric: true, render: (c: Campaign) => (c.channel === 'email' && c.startedAt && c.counts.opened ? `${num(c.counts.opened)} (${share(c.counts.opened, c.counts.sent)})` : '') }] : []),
 						{ key: 'clicked', label: 'Opened a link', numeric: true, render: c => (c.startedAt && c.counts.clicked ? `${num(c.counts.clicked)} (${share(c.counts.clicked, c.counts.sent)})` : '') },
 					]}
 				/>

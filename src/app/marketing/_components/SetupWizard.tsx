@@ -2,7 +2,7 @@
 
 import { FC, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Badge, Box, Button, Flex, Text } from '@chakra-ui/react';
+import { Box, Button, Flex, Text } from '@chakra-ui/react';
 import { Mail, Megaphone, MessageSquareText } from 'lucide-react';
 import { Dialog, DialogBody, DialogCloseButton, DialogFooter, DialogHeader } from '@/components/library';
 import { styles } from '@/components/library/config';
@@ -91,7 +91,7 @@ const SetupWizard: FC<{ open: boolean; onClose: () => void; view: MarketingView 
 
 	return (
 		<Dialog isOpen={open} onClose={onClose} size='lg' forceModal>
-			<DialogHeader divider icon={<Megaphone size={17} strokeWidth={1.75} />} description={`${view.emailReady ? 'SMS and email' : 'SMS'} campaigns, contacts and a marketing dashboard. About five minutes.`}>
+			<DialogHeader divider icon={<Megaphone size={17} strokeWidth={1.75} />} description='SMS and email campaigns, contacts and a marketing dashboard. About five minutes.'>
 				Set up Marketing
 			</DialogHeader>
 			<DialogCloseButton />
@@ -106,24 +106,14 @@ const SetupWizard: FC<{ open: boolean; onClose: () => void; view: MarketingView 
 						<Text fontSize='14px' fontWeight='600' mb={1}>
 							What do you want to send?
 						</Text>
-						<Choice role='checkbox' on={channels.sms} onPick={() => view.emailReady && setChannels({ ...channels, sms: !channels.sms })} icon={<MessageSquareText size={18} strokeWidth={1.75} />} title='SMS' text='Text messages to your customers’ phones, now or at a time you pick.' />
+						<Choice role='checkbox' on={channels.sms} onPick={() => setChannels({ ...channels, sms: !channels.sms })} icon={<MessageSquareText size={18} strokeWidth={1.75} />} title='SMS' text='Text messages to your customers’ phones, now or at a time you pick.' />
 						<Choice
 							role='checkbox'
 							on={channels.email}
-							disabled={!view.emailReady}
 							onPick={() => setChannels({ ...channels, email: !channels.email })}
 							icon={<Mail size={18} strokeWidth={1.75} />}
-							title={
-								<Flex align='center' gap={2}>
-									Email
-									{!view.emailReady && (
-										<Badge size='xs' variant='outline'>
-											Coming
-										</Badge>
-									)}
-								</Flex>
-							}
-							text={`Newsletters and offers from your own email account, with a designer.${view.emailReady ? '' : ' You’ll be able to add it here later.'}`}
+							title='Email'
+							text='Newsletters and offers from your own email account, with a designer.'
 						/>
 					</Flex>
 				)}

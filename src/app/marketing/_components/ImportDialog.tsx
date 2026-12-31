@@ -256,7 +256,7 @@ const ImportDialog: FC<{ open: boolean; onClose: () => void; group?: string }> =
 						<Text {...help} mt={0}>
 							A detail, like City or Last order, can go in your messages and make groups.
 						</Text>
-						{at('phone') < 0 && <Note tone='warning'>{at('email') < 0 ? 'Choose the column with their phone numbers.' : 'No phone column. These people can’t get SMS, only email once that’s here.'}</Note>}
+						{at('phone') < 0 && <Note tone='warning'>{at('email') < 0 ? 'Choose the column with their phone numbers or email addresses.' : 'No phone column. These people can get emails, but no SMS.'}</Note>}
 					</Flex>
 				)}
 

@@ -10,7 +10,7 @@ import { useGetMarketingDashboardQuery } from '@/components/library/store/servic
 import type { Campaign, MarketingView } from '@/components/library/store/services/marketingApi';
 import Calendar from './_components/Calendar';
 import { NewCampaign, whenOf } from './_components/campaigns';
-import { LinkButton, MarketingPage, Note, StatusBadge } from './_components/ui';
+import { ChannelIcon, LinkButton, MarketingPage, Note, StatusBadge } from './_components/ui';
 import { errorText, money, num, people, share } from './_lib/format';
 
 /** Marketing's dashboard (backend docs/marketing/EMAIL_SMS.md §6, ES-08): what needs doing, how it's going, what's coming. */
@@ -26,7 +26,10 @@ const Row: FC<{ c: Campaign; tz: string }> = ({ c, tz }) => (
 	<Link asChild display='block' px={4} py={2.5} borderBottomWidth='1px' borderColor='border.muted' _last={{ borderBottomWidth: 0 }} _hover={{ textDecoration: 'none', bg: 'bg.subtle' }}>
 		<NextLink href={projectHref(`/marketing/campaigns/${c._id}`)}>
 			<Flex justify='space-between' gap={3} align='center'>
-				<Box minW={0}>
+				<Box color='fg.muted'>
+					<ChannelIcon channel={c.channel} />
+				</Box>
+				<Box minW={0} flex={1}>
 					<Text fontSize='13px' fontWeight='500' truncate>
 						{c.name}
 					</Text>
@@ -47,6 +50,16 @@ const Empty: FC<{ children: React.ReactNode }> = ({ children }) => (
 	</Text>
 );
 
+const TILES = 'repeat(auto-fit, minmax(165px, 1fr))';
+const Kind: FC<{ channel: 'sms' | 'email'; children: React.ReactNode }> = ({ channel, children }) => (
+	<Flex align='center' gap={2} mb={-1} color='fg.muted'>
+		<ChannelIcon channel={channel} />
+		<Text as='h2' fontSize='13px' fontWeight='600' color='fg'>
+			{children}
+		</Text>
+	</Flex>
+);
+
 /** Before the first campaign: the two things to do. */
 const Start: FC<{ view: MarketingView; contacts: number }> = ({ view, contacts }) => (
 	<Grid templateColumns={{ base: '1fr', md: '1fr 1fr' }} gap={4}>
@@ -60,14 +73,23 @@ const Start: FC<{ view: MarketingView; contacts: number }> = ({ view, contacts }
 				</LinkButton>
 			)}
 		</Panel>
-		<Panel title='2. Write your first SMS'>
+		<Panel title={`2. Write your first ${view.channels.sms && view.channels.email ? 'campaign' : view.channels.email ? 'email' : 'SMS'}`}>
 			<Text fontSize='13px' color='fg.muted' mb={4}>
-				Choose who gets it, write it, and send it now or later. You see the cost first.
+				Choose who gets it, write it, and send it now or later. {view.channels.sms && 'You see the cost first.'}
 			</Text>
 			{view.can.write && (
-				<LinkButton href='/marketing/campaigns/new' variant={contacts ? 'solid' : 'outline'}>
-					Write an SMS
-				</LinkButton>
+				<Flex gap={2} wrap='wrap'>
+					{view.channels.email && (
+						<LinkButton href='/marketing/campaigns/new?channel=email' variant={contacts ? 'solid' : 'outline'}>
+							Write an email
+						</LinkButton>
+					)}
+					{view.channels.sms && (
+						<LinkButton href='/marketing/campaigns/new?channel=sms' variant={contacts && !view.channels.email ? 'solid' : 'outline'}>
+							Write an SMS
+						</LinkButton>
+					)}
+				</Flex>
 			)}
 		</Panel>
 	</Grid>
@@ -79,6 +101,7 @@ const Dashboard: FC<{ view: MarketingView }> = ({ view }) => {
 	const { data: d, error, isLoading, isFetching, refetch } = useGetMarketingDashboardQuery(days, { pollingInterval: 60_000, skipPollingIfUnfocused: true, refetchOnMountOrArgChange: true });
 	if (isLoading) return <Skeleton h='320px' />;
 	if (!d) return <ErrorState error={error} message={errorText(error)} onRetry={refetch} />;
+	const both = d.channels.sms && d.channels.email;
 	const balance = d.balance && d.balance.amount !== null ? d.balance.amount : null;
 	return (
 		<>
@@ -105,7 +128,22 @@ const Dashboard: FC<{ view: MarketingView }> = ({ view }) => {
 							<SegmentGroup.Items items={[7, 30, 90].map(n => ({ value: String(n), label: `${n} days` }))} />
 						</SegmentGroup.Root>
 					</Flex>
-					<Grid templateColumns='repeat(auto-fit, minmax(165px, 1fr))' gap={3} opacity={isFetching ? 0.7 : 1}>
+					{d.channels.email && (
+						<>
+							{both && <Kind channel='email'>Email</Kind>}
+							<Grid templateColumns={TILES} gap={3} opacity={isFetching ? 0.7 : 1} data-testid='tiles-email'>
+								<StatTile label='Emails sent' value={num(d.now.emails)} hint={change(d.now.emails, d.before.emails)} />
+								<StatTile label='Opened' value={num(d.now.opened)} hint={d.now.emails ? `About ${share(d.now.opened, d.now.emails)} of those sent` : change(0, 0)} />
+								<StatTile label='Clicked a link' value={num(d.now.mailClicked)} hint={d.now.emails ? `${share(d.now.mailClicked, d.now.emails)} of those sent` : change(0, 0)} />
+								<StatTile label='Unsubscribed' value={num(d.now.unsubscribed)} hint={d.now.emails ? `${share(d.now.unsubscribed, d.now.emails)} of those sent` : change(0, 0)} />
+								<StatTile label='People you can email' value={num(d.mailReach)} hint={`${num(d.now.added)} added in ${days} days`} href={projectHref('/marketing/contacts')} />
+							</Grid>
+						</>
+					)}
+					{d.channels.sms && (
+						<>
+							{both && <Kind channel='sms'>SMS</Kind>}
+					<Grid templateColumns={TILES} gap={3} opacity={isFetching ? 0.7 : 1} data-testid='tiles-sms'>
 						<StatTile label='SMS sent' value={num(d.now.messages)} hint={change(d.now.messages, d.before.messages)} />
 						<StatTile label='Opened a link' value={num(d.now.clicked)} hint={d.now.messages ? `${share(d.now.clicked, d.now.messages)} of those sent` : change(0, 0)} />
 						<StatTile label='Stopped your SMS' value={num(d.now.stopped)} hint={d.now.messages ? `${share(d.now.stopped, d.now.messages)} of those sent` : change(0, 0)} />
@@ -113,9 +151,20 @@ const Dashboard: FC<{ view: MarketingView }> = ({ view }) => {
 						<StatTile label='People you can text' value={num(d.reach)} hint={`${num(d.now.added)} added in ${days} days`} href={projectHref('/marketing/contacts')} />
 						{balance !== null && <StatTile label='SMS balance' value={money(balance, d.currency)} hint={view.sms?.name} />}
 					</Grid>
-					<Panel title='SMS sent each day'>
-						<ColumnChart points={d.series.map(s => ({ key: s.day, value: s.messages }))} interval='day' format={num} title='SMS sent each day' height={180} />
-					</Panel>
+						</>
+					)}
+					<Grid templateColumns={{ base: 'minmax(0, 1fr)', lg: both ? 'minmax(0, 1fr) minmax(0, 1fr)' : 'minmax(0, 1fr)' }} gap={4}>
+						{d.channels.email && (
+							<Panel title='Emails sent each day'>
+								<ColumnChart points={d.series.map(s => ({ key: s.day, value: s.emails }))} interval='day' format={num} title='Emails sent each day' height={180} />
+							</Panel>
+						)}
+						{d.channels.sms && (
+							<Panel title='SMS sent each day'>
+								<ColumnChart points={d.series.map(s => ({ key: s.day, value: s.messages }))} interval='day' format={num} title='SMS sent each day' height={180} />
+							</Panel>
+						)}
+					</Grid>
 				</>
 			)}
 			<Grid templateColumns={{ base: '1fr', xl: 'minmax(0, 1.6fr) minmax(0, 1fr)' }} gap={4} alignItems='start'>

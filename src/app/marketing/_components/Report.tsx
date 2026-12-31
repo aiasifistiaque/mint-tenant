@@ -1,19 +1,21 @@
 'use client';
 
-import { FC, useEffect, useState } from 'react';
+import { FC, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import NextLink from 'next/link';
-import { Badge, Box, Button, Flex, Grid, Input, Link, Progress, SegmentGroup, Text } from '@chakra-ui/react';
+import { Badge, Box, Button, Flex, Grid, Input, Link, Progress, Text } from '@chakra-ui/react';
+import { Eye } from 'lucide-react';
 import { PromptDialog } from '@/components/library';
 import { DataTable, Dropdown, EmptyState, Panel, StatTile, TableSkeleton } from '@/components/library/cl';
 import { projectHref } from '@/components/library/config/lib/constants/panel';
 import GuideLink from '@/components/library/tenant/GuideLink';
 import { useCreateMarketingCampaignMutation, useGetCampaignPeopleQuery, useMoveMarketingCampaignMutation, useSteerMarketingCampaignMutation } from '@/components/library/store/services/marketingApi';
 import type { CampaignReport, MarketingView } from '@/components/library/store/services/marketingApi';
+import SeeEmail from '../_email/SeeEmail';
 import { fromLocal, money, num, people, plural, share, toLocal, when } from '../_lib/format';
-import { Note, PERSON, Pager, StatusBadge, failed, label, ok } from './ui';
+import { ChannelIcon, Note, PERSON, Pager, StatusBadge, failed, label, ok } from './ui';
 
-/** A campaign once it's scheduled (backend docs/marketing/EMAIL_SMS.md E17, ES-07): undo, move, pause, and how it did. */
+/** A campaign once it's scheduled (backend docs/marketing/EMAIL_SMS.md E17, ES-07, ES-13): undo, move, pause, and how it did. */
 
 /** Counts down to its start, for the minute they can undo it in. */
 const useSecondsTo = (at: string | null) => {
@@ -29,8 +31,17 @@ const useSecondsTo = (at: string | null) => {
 const People: FC<{ c: CampaignReport }> = ({ c }) => {
 	const [state, setState] = useState('');
 	const [page, setPage] = useState(1);
-	const { data } = useGetCampaignPeopleQuery({ id: c._id, state, page });
+	const { data, refetch } = useGetCampaignPeopleQuery({ id: c._id, state, page });
 	const n = c.counts;
+	// The report above asks every few seconds while it sends; the list follows whenever a number there moved.
+	const moved = Object.values(n).join();
+	const seen = useRef(moved);
+	useEffect(() => {
+		if (seen.current === moved) return;
+		seen.current = moved;
+		refetch();
+	}, [moved, refetch]);
+	const isMail = c.channel === 'email';
 	const items = [
 		{ value: '', label: `Everyone (${num(n.people)})` },
 		...(
@@ -39,8 +50,9 @@ const People: FC<{ c: CampaignReport }> = ({ c }) => {
 				['failed', 'Failed', n.failed],
 				['unsure', 'Not sure', n.unsure],
 				['skipped', 'Left out', n.skipped],
-				['clicked', 'Opened a link', n.clicked],
-				['stopped', 'Stopped', n.stopped],
+				['opened', 'Opened', n.opened],
+				['clicked', isMail ? 'Clicked a link' : 'Opened a link', n.clicked],
+				['stopped', isMail ? 'Unsubscribed' : 'Stopped', n.stopped],
 			] as [string, string, number][]
 		)
 			.filter(([, , k]) => k > 0)
@@ -81,7 +93,7 @@ const People: FC<{ c: CampaignReport }> = ({ c }) => {
 								</Link>
 							),
 						},
-						{ key: 'phone', label: 'Phone', render: r => r.phone },
+						isMail ? { key: 'email', label: 'Email', render: r => r.email } : { key: 'phone', label: 'Phone', render: r => r.phone },
 						{
 							key: 'state',
 							label: 'What happened',
@@ -91,7 +103,7 @@ const People: FC<{ c: CampaignReport }> = ({ c }) => {
 										{PERSON[r.state].label}
 									</Badge>
 									<Text fontSize='inherit' color='fg.muted' truncate title={r.reason}>
-										{[r.clicked && 'opened a link', r.stopped && 'stopped your SMS', r.reason].filter(Boolean).join(', ')}
+										{[r.opened && 'opened it', r.clicked && (isMail ? 'clicked a link' : 'opened a link'), r.stopped && (isMail ? 'unsubscribed' : 'stopped your SMS'), r.reason].filter(Boolean).join(', ')}
 									</Text>
 								</Flex>
 							),
@@ -107,6 +119,8 @@ const People: FC<{ c: CampaignReport }> = ({ c }) => {
 const Report: FC<{ view: MarketingView; c: CampaignReport }> = ({ view, c }) => {
 	const router = useRouter();
 	const tz = view.business.timeZone;
+	const isMail = c.channel === 'email';
+	const [seeing, setSeeing] = useState(false);
 	const [steer, steering] = useSteerMarketingCampaignMutation();
 	const [move, moving] = useMoveMarketingCampaignMutation();
 	const [create, copying] = useCreateMarketingCampaignMutation();
@@ -144,6 +158,9 @@ const Report: FC<{ view: MarketingView; c: CampaignReport }> = ({ view, c }) => 
 			<Panel
 				title={
 					<Flex align='center' gap={2}>
+						<Box color='fg.muted'>
+							<ChannelIcon channel={c.channel} size={16} />
+						</Box>
 						{c.name}
 						<StatusBadge status={c.status} />
 					</Flex>
@@ -159,7 +176,7 @@ const Report: FC<{ view: MarketingView; c: CampaignReport }> = ({ view, c }) => 
 				}
 				actions={
 					<>
-						<GuideLink section='marketing-report' />
+						<GuideLink section={isMail ? 'marketing-email-report' : 'marketing-report'} />
 						{view.can.send && c.status === 'scheduled' && !soon && [button('Move', () => (setAt(toLocal(c.sendAt!, tz)), setAsking('move'))), button('Cancel sending', () => act('cancel', 'Cancelled. It’s a draft again.'))]}
 						{view.can.send && c.status === 'sending' && [button('Pause', () => act('pause')), button('Stop', () => setAsking('stop'), { colorPalette: 'red', variant: 'ghost' })]}
 						{view.can.send && c.status === 'paused' && [button('Carry on', () => act('resume'), { variant: 'solid' }), c.startedAt ? button('Stop', () => setAsking('stop'), { colorPalette: 'red', variant: 'ghost' }) : button('Back to draft', () => act('cancel'))]}
@@ -198,12 +215,29 @@ const Report: FC<{ view: MarketingView; c: CampaignReport }> = ({ view, c }) => 
 							</Progress.Root>
 						</Box>
 					)}
-					<Text fontSize='14px' whiteSpace='pre-wrap' lineHeight='1.6' borderLeftWidth='2px' borderColor='border.emphasized' pl={3}>
-						{c.text}
-					</Text>
+					{isMail ? (
+						<Flex justify='space-between' align='center' gap={3} wrap='wrap'>
+							<Box minW={0}>
+								<Text fontSize='14px' fontWeight='600'>
+									{c.subject}
+								</Text>
+								<Text fontSize='12px' color='fg.muted'>
+									{[c.from && `From ${c.from.name ? `${c.from.name} <${c.from.address}>` : c.from.address}`, c.preview].filter(Boolean).join('. ')}
+								</Text>
+							</Box>
+							<Button size='sm' px={3} variant='outline' onClick={() => setSeeing(true)}>
+								<Eye size={14} />
+								See the email
+							</Button>
+						</Flex>
+					) : (
+						<Text fontSize='14px' whiteSpace='pre-wrap' lineHeight='1.6' borderLeftWidth='2px' borderColor='border.emphasized' pl={3}>
+							{c.text}
+						</Text>
+					)}
 					{c.estimate && !c.startedAt && (
 						<Text fontSize='13px' color='fg.muted'>
-							{people(c.estimate.people)}, {plural(c.estimate.parts, 'SMS', 'SMS')}, about {money(c.estimate.cost, c.currency)}
+							{isMail ? `${people(c.estimate.people)}. The last one goes out about ${when(c.estimate.endsAt, tz)}.` : `${people(c.estimate.people)}, ${plural(c.estimate.parts, 'SMS', 'SMS')}, about ${money(c.estimate.cost, c.currency)}`}
 						</Text>
 					)}
 				</Flex>
@@ -213,13 +247,16 @@ const Report: FC<{ view: MarketingView; c: CampaignReport }> = ({ view, c }) => 
 				<>
 					<Grid templateColumns='repeat(auto-fit, minmax(150px, 1fr))' gap={3}>
 						<StatTile label='Sent' value={num(n.sent)} hint={`of ${people(n.people)}`} />
-						<StatTile label='Opened a link' value={c.links.length ? num(n.clicked) : 'No link'} hint={c.links.length ? `${share(n.clicked, n.sent)} of those sent` : 'Add one next time to see who’s interested'} />
-						<StatTile label='Stopped your SMS' value={num(n.stopped)} hint={share(n.stopped, n.sent)} />
+						{isMail && <StatTile label='Opened' value={num(n.opened)} hint={`About ${share(n.opened, n.sent)} of those sent`} />}
+						<StatTile label={isMail ? 'Clicked a link' : 'Opened a link'} value={c.links.length ? num(n.clicked) : 'No link'} hint={c.links.length ? `${share(n.clicked, n.sent)} of those sent` : 'Add one next time to see who’s interested'} />
+						<StatTile label={isMail ? 'Unsubscribed' : 'Stopped your SMS'} value={num(n.stopped)} hint={share(n.stopped, n.sent)} />
 						<StatTile label='Didn’t go' value={num(n.failed + n.unsure)} hint={n.unsure ? `${num(n.unsure)} not sure` : n.failed ? 'See why below' : c.status === 'sent' ? 'Everything went out' : 'None so far'} />
-						<StatTile label='Cost' value={c.price ? money(c.cost, c.currency) : num(n.parts)} hint={plural(n.parts, 'SMS', 'SMS')} />
+						{!isMail && <StatTile label='Cost' value={c.price ? money(c.cost, c.currency) : num(n.parts)} hint={plural(n.parts, 'SMS', 'SMS')} />}
 					</Grid>
 					<Text fontSize='12px' color='fg.muted'>
-						Sent means {view.sms?.name || 'your gateway'} took the SMS. It doesn’t tell us whether each phone got it.
+						{isMail
+							? 'Opened is about right, never exact: some inboxes open every email by themselves, and others hide it. Clicks are sure.'
+							: `Sent means ${view.sms?.name || 'your gateway'} took the SMS. It doesn’t tell us whether each phone got it.`}
 					</Text>
 				</>
 			)}
@@ -260,13 +297,14 @@ const Report: FC<{ view: MarketingView; c: CampaignReport }> = ({ view, c }) => 
 			)}
 			{n.people > 0 && <People c={c} />}
 
+			{isMail && <SeeEmail id={c._id} open={seeing} onClose={() => setSeeing(false)} sent={!!c.startedAt} />}
 			<PromptDialog open={asking === 'stop'} onClose={() => setAsking(null)} tone='warning' title='Stop this campaign?' description={`${people(n.people - finished)} haven’t got it yet, and won’t. The ones already sent can’t be taken back.`} confirmLabel='Stop it' loading={steering.isLoading} onConfirm={() => act('cancel', 'Stopped.')} />
 			<PromptDialog
 				open={asking === 'move'}
 				onClose={() => setAsking(null)}
 				tone='default'
 				title='Move it to another time'
-				description={`${tz.replace(/_/g, ' ')} time. Outside your sending hours it waits for the next morning.`}
+				description={`${tz.replace(/_/g, ' ')} time.${isMail ? '' : ' Outside your sending hours it waits for the next morning.'}`}
 				confirmLabel='Move'
 				loading={moving.isLoading}
 				disabled={!at}

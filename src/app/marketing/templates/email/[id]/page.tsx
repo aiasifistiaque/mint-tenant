@@ -47,7 +47,7 @@ const Open: FC<{ email: SavedEmail; brand: Brand; view: MarketingView }> = ({ em
 export default function EmailPage() {
 	const { id } = useParams<{ id: string }>();
 	const { data: view, error: noView, refetch } = useGetMarketingQuery();
-	const on = view?.status === 'on' && view.can.view && view.emailReady && view.channels.email;
+	const on = view?.status === 'on' && view.can.view && view.channels.email;
 	const { data: email, error } = useGetMarketingEmailQuery(id, { skip: !on, refetchOnMountOrArgChange: true });
 	const { data: look, error: noLook, refetch: again } = useGetEmailBrandQuery(undefined, { skip: !on });
 	// What was opened stays open: a later answer mustn't take the place of what's being typed.

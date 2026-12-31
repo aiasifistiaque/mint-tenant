@@ -240,7 +240,7 @@ const GUIDE_OF: Record<string, string> = {
 	'store-buyer-lookup': 'store',
 	'store-buyer-check-settings': 'store',
 	'store-courier-buyer-checks': 'store',
-	// SMS marketing (backend docs/marketing/EMAIL_SMS.md).
+	// SMS and email marketing (backend docs/marketing/EMAIL_SMS.md).
 	marketing: 'marketing',
 	'marketing-setup': 'marketing',
 	'marketing-bulksmsbd': 'marketing',
@@ -268,6 +268,9 @@ const GUIDE_OF: Record<string, string> = {
 	'marketing-saved': 'marketing',
 	'marketing-emails': 'marketing',
 	'marketing-designer': 'marketing',
+	'marketing-email-campaign': 'marketing',
+	'marketing-email-report': 'marketing',
+	'marketing-unsubscribe': 'marketing',
 	'marketing-email-preview': 'marketing',
 	'marketing-brand': 'marketing',
 	'marketing-settings': 'marketing',

@@ -1,7 +1,8 @@
 'use client';
 
-import { FC, ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { FC, MouseEvent, ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import NextLink from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Box, Button, Flex, IconButton, Input, Text } from '@chakra-ui/react';
 import { ArrowLeft, Check, Eye, Monitor, Plus, Redo2, SlidersHorizontal, Smartphone, Undo2 } from 'lucide-react';
 import { Dialog, DialogBody, DialogCloseButton, DialogHeader } from '@/components/library';
@@ -41,10 +42,15 @@ type DesignerProps = {
 	view: MarketingView;
 	store: Store;
 	back: { href: string; label: string };
+	/** The block it opens on. */
+	block?: string | null;
+	/** What the name is, while it's empty. */
+	nameHint?: string;
 };
 
-const Designer: FC<DesignerProps> = ({ initial, brand, view, store, back }) => {
-	const [state, dispatch] = useReducer(reducer, initial, start);
+const Designer: FC<DesignerProps> = ({ initial, brand, view, store, back, block, nameHint = 'Name' }) => {
+	const router = useRouter();
+	const [state, dispatch] = useReducer(reducer, initial, m => ({ ...start(m), selection: block && find(m.design, block) ? { kind: 'block' as const, id: block } : null }));
 	const { mail, selection } = state;
 	const doc = mail.design;
 	const write = view.can.write;
@@ -147,6 +153,13 @@ const Designer: FC<DesignerProps> = ({ initial, brand, view, store, back }) => {
 		}
 	};
 
+	/** The next page starts from what's saved, so what was just typed goes first. Not saved, it stays here and says why. */
+	const leave = async (e: MouseEvent) => {
+		if (!['waiting', 'saving'].includes(saver.status) || e.metaKey || e.ctrlKey) return;
+		e.preventDefault();
+		if (await saver.settle()) router.push(projectHref(back.href));
+	};
+
 	const palette = (
 		<>
 			<Head title='Add'>
@@ -222,11 +235,11 @@ const Designer: FC<DesignerProps> = ({ initial, brand, view, store, back }) => {
 		<Flex direction='column' h='calc(100dvh - var(--chakra-spacing-14))' minH='480px'>
 			<Flex align='center' gap={1.5} px={3} py={2} borderBottomWidth='1px' borderColor='border' bg='bg.panel' flexShrink={0}>
 				<IconButton asChild size='xs' variant='ghost' aria-label={back.label} title={back.label}>
-					<NextLink href={projectHref(back.href)}>
+					<NextLink href={projectHref(back.href)} onClick={leave}>
 						<ArrowLeft size={16} />
 					</NextLink>
 				</IconButton>
-				<Input size='xs' variant='outline' borderColor='transparent' _hover={{ borderColor: 'border' }} fontSize='14px' fontWeight='600' maxW='240px' minW='80px' aria-label='Name of this email' value={mail.name} maxLength={80} readOnly={!write} onChange={e => change(m => ({ ...m, name: e.target.value }), 'name')} />
+				<Input size='xs' variant='outline' borderColor='transparent' _hover={{ borderColor: 'border' }} fontSize='14px' fontWeight='600' maxW='240px' minW='80px' aria-label='Name of this email' placeholder={nameHint} value={mail.name} maxLength={80} readOnly={!write} onChange={e => change(m => ({ ...m, name: e.target.value }), 'name')} />
 				{write && (
 					<Flex align='center' gap={1} fontSize='12px' color={saver.status === 'error' || saver.status === 'changed' ? 'red.fg' : 'fg.muted'} title={saver.message || undefined} aria-live='polite' data-testid='saved' whiteSpace='nowrap'>
 						{saver.status === 'saved' && <Check size={13} />}
@@ -260,7 +273,9 @@ const Designer: FC<DesignerProps> = ({ initial, brand, view, store, back }) => {
 					</Button>
 				)}
 				<Button asChild size='xs' px={3}>
-					<NextLink href={projectHref(back.href)}>Done</NextLink>
+					<NextLink href={projectHref(back.href)} onClick={leave}>
+						Done
+					</NextLink>
 				</Button>
 			</Flex>
 

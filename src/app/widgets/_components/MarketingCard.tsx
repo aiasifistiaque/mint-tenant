@@ -91,10 +91,10 @@ const MarketingCard: FC<{ open?: boolean; onOpened?: () => void }> = ({ open, on
 				}>
 				<Text fontSize='13px' color='fg.muted' lineHeight='1.6'>
 					{status === 'on'
-						? [`${plural(view.contacts, 'contact')}.`, view.channels.sms && `SMS go out through ${view.sms?.name || 'your gateway'}.`, view.channels.email && `Emails come from ${view.mail?.email || 'your email account'}.`, !view.emailReady && 'Email is coming.'].filter(Boolean).join(' ')
+						? [`${plural(view.contacts, 'contact')}.`, view.channels.sms && `SMS go out through ${view.sms?.name || 'your gateway'}.`, view.channels.email && `Emails come from ${view.mail?.email || 'your email account'}.`].filter(Boolean).join(' ')
 						: status === 'off'
 							? 'Everything is kept. Turn it on and the Marketing section is back in the sidebar.'
-							: `Send ${view.emailReady ? 'SMS and emails' : 'SMS'} to your customers, now or at a time you pick. Keep contacts in groups, see everything on a calendar, and see who opened your links.${view.emailReady ? '' : ' Email is coming.'}`}
+							: 'Send SMS and emails to your customers, now or at a time you pick. Keep contacts in groups, see everything on a calendar, and see who opened your links.'}
 				</Text>
 				{status === 'none' && view.contacts > 0 && (
 					<Flex mt={3} gap={3} align='center' wrap='wrap'>

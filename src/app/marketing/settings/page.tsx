@@ -31,7 +31,6 @@ const ChannelPanel: FC<{ channel: 'sms' | 'email'; view: MarketingView; balance?
 	const [adding, setAdding] = useState(false);
 	const [leaving, setLeaving] = useState(false);
 	const [save, saving] = useSaveMarketingMutation();
-	if (!sms && !view.emailReady && !on) return null;
 	const turn = async (to: boolean) => {
 		try {
 			await save({ channels: { [channel]: to } }).unwrap();

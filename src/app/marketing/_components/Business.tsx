@@ -42,14 +42,14 @@ export const BusinessFields: FC<{ value: BusinessValue; onChange: (v: BusinessVa
 					</Text>
 					<Dropdown size='sm' searchable={false} value={String(rules.to)} onChange={v => setRules({ to: Number(v) })} items={HOURS.filter(h => Number(h.value) > rules.from)} />
 				</Flex>
-				<Text {...help}>So nobody gets an SMS at night. Anything due outside these hours waits for the next morning.</Text>
+				<Text {...help}>So nobody gets an SMS at night. An SMS due outside these hours waits for the next morning. Emails go out at any hour: they wait in the inbox.</Text>
 			</Box>
 			<Flex justify='space-between' align='flex-start' gap={4}>
 				<Box>
 					<Text fontSize='13px' fontWeight='600'>
 						Don’t send anyone more than one a day
 					</Text>
-					<Text {...help}>People who got an SMS in the last 24 hours are left out. You can change this for one campaign.</Text>
+					<Text {...help}>People who got an SMS in the last 24 hours are left out of the next one, and the same for emails. You can change this for one campaign.</Text>
 				</Box>
 				<Switch.Root size='sm' checked={rules.skipRecent} onCheckedChange={e => setRules({ skipRecent: !!e.checked })} aria-label='Don’t send anyone more than one a day'>
 					<Switch.HiddenInput />

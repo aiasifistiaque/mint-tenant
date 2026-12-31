@@ -8,7 +8,7 @@ import { num } from '../_lib/format';
 import { failed, help } from './ui';
 
 /** Groups to tick, with how many people are in each; a new one can be made on the spot. */
-const GroupPicker: FC<{ value: string[]; onChange: (ids: string[]) => void; handOnly?: boolean; canAdd?: boolean; hide?: string[]; count?: 'people' | 'sms' }> = ({ value, onChange, handOnly, canAdd, hide = [], count = 'people' }) => {
+const GroupPicker: FC<{ value: string[]; onChange: (ids: string[]) => void; handOnly?: boolean; canAdd?: boolean; hide?: string[]; count?: 'people' | 'sms' | 'mail' }> = ({ value, onChange, handOnly, canAdd, hide = [], count = 'people' }) => {
 	const { data } = useGetMarketingGroupsQuery();
 	const [adding, setAdding] = useState<string | null>(null);
 	const [save, saving] = useSaveMarketingGroupMutation();

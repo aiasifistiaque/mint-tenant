@@ -10,7 +10,7 @@ import { projectHref } from '@/components/library/config/lib/constants/panel';
 import { useDeleteMarketingContactsMutation, useGetMarketingContactQuery, useGetMarketingGroupsQuery } from '@/components/library/store/services/marketingApi';
 import type { MarketingContact, MarketingView } from '@/components/library/store/services/marketingApi';
 import ContactDialog from '../../_components/ContactDialog';
-import { CAN, MarketingPage, PERSON, failed, ok } from '../../_components/ui';
+import { CAN, CAN_MAIL, ChannelIcon, MarketingPage, PERSON, failed, ok } from '../../_components/ui';
 import { errorText, when } from '../../_lib/format';
 
 /** One contact (backend docs/marketing/EMAIL_SMS.md ES-04): what we know, whether they may be messaged and why, everything they were sent. */
@@ -26,7 +26,7 @@ const Fact: FC<{ name: string; children: ReactNode }> = ({ name, children }) => 
 	</Box>
 );
 
-const HOW: Record<string, string> = { typed: 'set by hand', import: 'from an imported list', page: 'from a page', link: 'with the link in an SMS' };
+const HOW: Record<string, string> = { typed: 'set by hand', import: 'from an imported list', page: 'from a page', link: 'with the link in a message', inbox: 'with the button in their inbox', server: 'their mail server said so' };
 const from = (c: MarketingContact) => (c.source.how === 'import' ? `Imported${c.source.file ? ` from ${c.source.file}` : ''}` : c.source.how === 'page' ? `From the page ${c.source.title || c.source.route || ''}` : 'Added by hand');
 
 const Contact: FC<{ view: MarketingView; id: string }> = ({ view, id }) => {
@@ -45,9 +45,14 @@ const Contact: FC<{ view: MarketingView; id: string }> = ({ view, id }) => {
 				title={
 					<Flex align='center' gap={2}>
 						{c.name || c.phoneText || c.email}
-						{c.phone && (
+						{view.channels.sms && c.phone && (
 							<Badge size='sm' colorPalette={CAN[c.sms.can].color}>
 								{CAN[c.sms.can].label}
+							</Badge>
+						)}
+						{view.channels.email && c.email && (
+							<Badge size='sm' colorPalette={CAN_MAIL[c.mail.can].color}>
+								{CAN_MAIL[c.mail.can].label}
 							</Badge>
 						)}
 					</Flex>
@@ -69,14 +74,27 @@ const Contact: FC<{ view: MarketingView; id: string }> = ({ view, id }) => {
 					<Fact name='Mobile number'>{c.phoneText}</Fact>
 					<Fact name='Email'>{c.email}</Fact>
 					<Fact name='Groups'>{(groups?.doc || []).filter(g => c.groups.includes(g._id)).map(g => g.name).join(', ') || 'None'}</Fact>
-					<Fact name='SMS'>
-						{CAN[c.sms.can].label}
-						{c.sms.at && (
-							<Text fontSize='12px' color='fg.muted'>
-								{HOW[c.sms.how] || ''} {when(c.sms.at, tz)}
-							</Text>
-						)}
-					</Fact>
+					{view.channels.sms && (
+						<Fact name='SMS'>
+							{CAN[c.sms.can].label}
+							{c.sms.at && (
+								<Text fontSize='12px' color='fg.muted'>
+									{HOW[c.sms.how] || ''} {when(c.sms.at, tz)}
+								</Text>
+							)}
+						</Fact>
+					)}
+					{view.channels.email && (
+						<Fact name='Emails'>
+							{CAN_MAIL[c.mail.can].label}
+							{c.mail.at && (
+								<Text fontSize='12px' color='fg.muted'>
+									{HOW[c.mail.how] || ''} {when(c.mail.at, tz)}
+								</Text>
+							)}
+						</Fact>
+					)}
+					{view.channels.email && c.lastOpenAt && <Fact name='Last opened an email'>{when(c.lastOpenAt, tz)}</Fact>}
 					{view.details
 						.filter(d => c.details[d.key] !== undefined)
 						.map(d => (
@@ -96,9 +114,14 @@ const Contact: FC<{ view: MarketingView; id: string }> = ({ view, id }) => {
 								key: 'name',
 								label: 'Campaign',
 								render: s => (
-									<Link asChild>
-										<NextLink href={projectHref(`/marketing/campaigns/${s.campaign}`)}>{s.name}</NextLink>
-									</Link>
+									<Flex align='center' gap={2} minW={0}>
+										<Box color='fg.muted'>
+											<ChannelIcon channel={s.channel} />
+										</Box>
+										<Link asChild>
+											<NextLink href={projectHref(`/marketing/campaigns/${s.campaign}`)}>{s.name}</NextLink>
+										</Link>
+									</Flex>
 								),
 							},
 							{ key: 'at', label: 'When', render: s => when(s.at, tz) },
@@ -110,7 +133,7 @@ const Contact: FC<{ view: MarketingView; id: string }> = ({ view, id }) => {
 										<Badge size='sm' colorPalette={PERSON[s.state].color}>
 											{PERSON[s.state].label}
 										</Badge>
-										<Text fontSize='inherit' color='fg.muted'>{[s.clicked && 'opened a link', s.stopped && 'stopped your SMS', s.reason].filter(Boolean).join(', ')}</Text>
+										<Text fontSize='inherit' color='fg.muted'>{[s.opened && 'opened it', s.clicked && 'opened a link', s.stopped && (s.channel === 'email' ? 'unsubscribed' : 'stopped your SMS'), s.reason].filter(Boolean).join(', ')}</Text>
 									</Flex>
 								),
 							},

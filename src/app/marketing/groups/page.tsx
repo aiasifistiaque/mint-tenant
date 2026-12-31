@@ -63,7 +63,8 @@ const Groups: FC<{ view: MarketingView; editing: Editing; setEditing: (g: Editin
 								),
 							},
 							{ key: 'people', label: 'People', numeric: true, render: g => num(g.people) },
-							{ key: 'sms', label: 'Can get SMS', numeric: true, render: g => num(g.sms) },
+							...(view.channels.sms ? [{ key: 'sms', label: 'Can get SMS', numeric: true, render: (g: MarketingGroup) => num(g.sms) }] : []),
+							...(view.channels.email ? [{ key: 'mail', label: 'Can get email', numeric: true, render: (g: MarketingGroup) => num(g.mail) }] : []),
 							...(view.can.write
 								? [
 										{
@@ -72,7 +73,7 @@ const Groups: FC<{ view: MarketingView; editing: Editing; setEditing: (g: Editin
 											render: (g: MarketingGroup) => (
 												<Flex justify='flex-end' gap={1} onClick={e => e.stopPropagation()}>
 													<LinkButton href={`/marketing/campaigns/new?group=${g._id}`} size='xs' variant='outline'>
-														Send SMS
+														{view.channels.sms && view.channels.email ? 'Send to them' : view.channels.email ? 'Send email' : 'Send SMS'}
 													</LinkButton>
 													<Button size='xs' variant='ghost' onClick={() => setEditing(g)}>
 														Edit

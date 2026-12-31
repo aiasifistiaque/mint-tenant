@@ -5,8 +5,8 @@ import type { MailDomain } from './tenantApi';
 import type { Brand as EmailBrand, EmailDoc, Product as EmailProduct } from '@/app/marketing/_email/types';
 
 /**
- * SMS marketing (backend docs/marketing/EMAIL_SMS.md): the widget's set-up, contacts, groups, campaigns, saved
- * messages, the dashboard and the calendar. Backend: routes-tenant/marketing.router.ts at /p/:project/marketing.
+ * SMS and email marketing (backend docs/marketing/EMAIL_SMS.md): the widget's set-up, contacts, groups, campaigns, saved
+ * messages and emails, the dashboard and the calendar. Backend: routes-tenant/marketing.router.ts at /p/:project/marketing.
  */
 
 const TAGS = ['marketing', 'marketing-contacts', 'marketing-groups', 'marketing-campaigns', 'marketing-templates', 'marketing-sources', 'marketing-emails', 'marketing-brand'] as const;
@@ -54,8 +54,6 @@ export type MarketingView = {
 	status: 'none' | 'setup' | 'on' | 'off';
 	can: { view: boolean; write: boolean; send: boolean; setup: boolean };
 	channels: { sms: boolean; email: boolean };
-	/** Email can be chosen on this server. */
-	emailReady: boolean;
 	business: { name: string; address: string; timeZone: string; country: string };
 	rules: MarketingRules;
 	details: MarketingDetail[];
@@ -75,6 +73,8 @@ export type MarketingView = {
 /* --------------------------------------------------------- contacts */
 
 export type Consent = { can: 'yes' | 'off' | 'none'; at: string | null; how: string };
+/** An address that doesn't exist gets no more email until it's changed. */
+export type MailConsent = Omit<Consent, 'can'> & { can: Consent['can'] | 'bounced' };
 
 export type MarketingContact = {
 	_id: string;
@@ -86,21 +86,23 @@ export type MarketingContact = {
 	details: Record<string, string | number>;
 	groups: string[];
 	sms: Consent;
-	mail: Consent;
+	mail: MailConsent;
 	source: { how: 'typed' | 'import' | 'page'; file?: string; route?: string; title?: string; record?: string };
 	lastSmsAt: string | null;
+	lastMailAt: string | null;
+	lastOpenAt: string | null;
 	lastClickAt: string | null;
 	createdAt: string;
-	sent?: { _id: string; campaign: string; name: string; state: RecipientState; reason: string; at: string; clicked: boolean; stopped: boolean }[];
+	sent?: { _id: string; channel: Channel; campaign: string; name: string; state: RecipientState; reason: string; at: string; opened: boolean; clicked: boolean; stopped: boolean }[];
 };
 
-export type ContactInput = { name?: string; phone?: string; email?: string; details?: Record<string, any>; groups?: string[]; sms?: Consent['can']; confirmed?: boolean };
+export type ContactInput = { name?: string; phone?: string; email?: string; details?: Record<string, any>; groups?: string[]; sms?: Consent['can']; mail?: MailConsent['can']; confirmed?: boolean };
 
 export type ImportRow = { name?: any; phone?: any; email?: any; details?: Record<string, any> };
 export type ImportState = { state: 'new' | 'have' | 'again' | 'bad'; phone?: string; email?: string; why?: string; off?: boolean };
 
 export type MarketingRule = { field: string; op: string; value?: string | number };
-export type MarketingGroup = { _id: string; name: string; kind: 'hand' | 'auto'; match: 'all' | 'any'; rules: MarketingRule[]; people: number; sms: number; updatedAt: string };
+export type MarketingGroup = { _id: string; name: string; kind: 'hand' | 'auto'; match: 'all' | 'any'; rules: MarketingRule[]; people: number; sms: number; mail: number; updatedAt: string };
 
 export type MarketingSource = { _id: string; route: string; title: string; fields: { name: string; phone: string; email: string }; details: { key: string; from: string }[]; group: string; agreed: boolean; lastAt: string | null; lastError: string; people: number; skipped: number };
 export type SourceChoice = { route: string; title: string; guess: { name: string; phone: string; email: string }; fields: { key: string; label: string; kind: string }[] };
@@ -108,18 +110,24 @@ type Sources = { doc: MarketingSource[]; choices: SourceChoice[] };
 
 /* -------------------------------------------------------- campaigns */
 
+export type Channel = 'sms' | 'email';
 export type CampaignStatus = 'draft' | 'scheduled' | 'sending' | 'paused' | 'sent' | 'stopped';
 export type RecipientState = 'pending' | 'sending' | 'sent' | 'failed' | 'unsure' | 'skipped';
 
 export type Campaign = {
 	_id: string;
-	channel: 'sms';
+	channel: Channel;
 	name: string;
 	status: CampaignStatus;
 	everyone: boolean;
 	groups: string[];
 	exclude: string[];
 	text: string;
+	/** Only an email has these. `rev` goes up with every change to the email, and saving needs the one it was opened with. */
+	subject?: string;
+	preview?: string;
+	rev?: number;
+	from?: { name: string; address: string } | null;
 	at: string | null;
 	skipRecent: boolean;
 	sendAt: string | null;
@@ -127,7 +135,7 @@ export type Campaign = {
 	finishedAt: string | null;
 	reason: string;
 	waiting: string | null;
-	counts: { people: number; sent: number; failed: number; unsure: number; skipped: number; parts: number; clicked: number; clicks: number; stopped: number };
+	counts: { people: number; sent: number; failed: number; unsure: number; skipped: number; parts: number; opened: number; clicked: number; clicks: number; stopped: number };
 	estimate: { people: number; parts: number; cost: number; endsAt: string } | null;
 	price: number;
 	currency: string;
@@ -140,34 +148,41 @@ export type Campaign = {
 };
 
 export type CampaignReport = Campaign & { links: { url: string; clicks: number; people: number }[]; reasons: { state: RecipientState; reason: string; people: number }[] };
-export type CampaignInput = Partial<Pick<Campaign, 'name' | 'text' | 'everyone' | 'groups' | 'exclude' | 'skipRecent' | 'at'>> & { copyOf?: string };
+/** One that's still written, with the design of its email. */
+export type CampaignDraft = Campaign & { design?: EmailDoc | null };
+export type CampaignInput = Partial<Pick<Campaign, 'name' | 'text' | 'everyone' | 'groups' | 'exclude' | 'skipRecent' | 'at' | 'subject' | 'preview' | 'rev'>> & { channel?: Channel; design?: EmailDoc; copyOf?: string };
 
-export type Who = { total: number; reach: number; nophone: number; off: number; none: number; abroad: number; recent: number };
+export type Who = { total: number; reach: number; nophone: number; noemail: number; off: number; none: number; abroad: number; bounced: number; recent: number };
 
 export type CampaignCheck = {
 	who: Who;
-	sms: { parts: number; most: number; over: number; price: number; cost: number; currency: string; balance: MarketingBalance | null; enough: boolean | null };
+	/** One of the two, by what the campaign is. */
+	sms?: { parts: number; most: number; over: number; price: number; cost: number; currency: string; balance: MarketingBalance | null; enough: boolean | null };
+	mail?: { from: { name: string; address: string } | null; pace: { perHour: number; perDay: number } | null; advice: EmailCheck[]; links: number };
 	when: { now: boolean; sendAt: string; moved: boolean; hours: string; endsAt: string; timeZone: string };
 	typeNumber: boolean;
-	problems: { step: 'who' | 'message' | 'when' | 'setup'; text: string }[];
+	problems: { step: 'who' | 'message' | 'when' | 'setup'; text: string; block?: string }[];
 	notes: string[];
 };
 
-export type CampaignPerson = { _id: string; contact: string; name: string; phone: string; state: RecipientState; reason: string; at: string | null; clicked: boolean; stopped: boolean };
-export type CalendarEntry = { _id: string; channel: 'sms'; name: string; status: CampaignStatus; at: string; people: number };
+export type CampaignPerson = { _id: string; contact: string; name: string; phone?: string; email?: string; state: RecipientState; reason: string; at: string | null; opened?: boolean; clicked: boolean; stopped: boolean };
+export type CalendarEntry = { _id: string; channel: Channel; name: string; status: CampaignStatus; at: string; people: number };
 export type SavedMessage = { _id: string; name: string; text: string; updatedAt: string };
 
-type Totals = { messages: number; parts: number; cost: number; failed: number; unsure: number; clicked: number; clicks: number; stopped: number; added: number; tests: number };
+type Totals = Record<'messages' | 'parts' | 'cost' | 'failed' | 'unsure' | 'clicked' | 'clicks' | 'stopped' | 'added' | 'tests' | 'emails' | 'mailFailed' | 'mailUnsure' | 'opened' | 'mailClicked' | 'mailClicks' | 'unsubscribed', number>;
 
 export type MarketingDashboard = {
 	days: number;
 	timeZone: string;
 	currency: string;
+	channels: { sms: boolean; email: boolean };
+	/** People who can get an SMS, and an email. */
 	reach: number;
+	mailReach: number;
 	contacts: number;
 	now: Totals;
 	before: Totals;
-	series: { day: string; messages: number; clicked: number }[];
+	series: { day: string; messages: number; clicked: number; emails: number; opened: number; mailClicked: number }[];
 	balance: MarketingBalance | null;
 	attention: { kind: string; text: string; href: string; action: string }[];
 	open: Campaign[];
@@ -235,7 +250,7 @@ export const marketingApi = mainApi.enhanceEndpoints({ addTagTypes: [...TAGS] })
 		getMarketingCalendar: builder.query<{ doc: CalendarEntry[] }, { from: string; to: string }>({ query: params => ({ url: 'marketing/calendar', params }), providesTags: CAMPAIGN }),
 
 		/* contacts */
-		getMarketingContacts: builder.query<Page<MarketingContact>, { search?: string; group?: string; sms?: string; page?: number; limit?: number }>({
+		getMarketingContacts: builder.query<Page<MarketingContact>, { search?: string; group?: string; sms?: string; mail?: string; page?: number; limit?: number }>({
 			query: q => ({ url: 'marketing/contacts', params: clean(q) }),
 			providesTags: ['marketing-contacts'] as any,
 		}),
@@ -275,8 +290,8 @@ export const marketingApi = mainApi.enhanceEndpoints({ addTagTypes: [...TAGS] })
 		removeMarketingSource: builder.mutation<Sources, string>({ query: id => ({ url: `marketing/sources/${id}`, method: 'DELETE' }), invalidatesTags: ['marketing-sources'] as any }),
 
 		/* groups */
-		getMarketingGroups: builder.query<{ doc: MarketingGroup[]; everyone: { people: number; sms: number } }, void>({ query: () => 'marketing/groups', providesTags: ['marketing-groups'] as any }),
-		lookMarketingGroup: builder.mutation<{ people: number; sms: number; some: MarketingContact[] }, { match: 'all' | 'any'; rules: MarketingRule[] }>({ query: body => ({ url: 'marketing/groups/look', method: 'POST', body }) }),
+		getMarketingGroups: builder.query<{ doc: MarketingGroup[]; everyone: { people: number; sms: number; mail: number } }, void>({ query: () => 'marketing/groups', providesTags: ['marketing-groups'] as any }),
+		lookMarketingGroup: builder.mutation<{ people: number; sms: number; mail: number; some: MarketingContact[] }, { match: 'all' | 'any'; rules: MarketingRule[] }>({ query: body => ({ url: 'marketing/groups/look', method: 'POST', body }) }),
 		saveMarketingGroup: builder.mutation<MarketingGroup, { id?: string; body: { name: string; kind?: 'hand' | 'auto'; match?: 'all' | 'any'; rules?: MarketingRule[] } }>({
 			query: ({ id, body }) => ({ url: `marketing/groups${id ? `/${id}` : ''}`, method: id ? 'PUT' : 'POST', body }),
 			invalidatesTags: PEOPLE,
@@ -284,17 +299,21 @@ export const marketingApi = mainApi.enhanceEndpoints({ addTagTypes: [...TAGS] })
 		deleteMarketingGroup: builder.mutation<{ ok: true }, string>({ query: id => ({ url: `marketing/groups/${id}`, method: 'DELETE' }), invalidatesTags: [...PEOPLE, ...CAMPAIGN] }),
 
 		/* campaigns */
-		getMarketingCampaigns: builder.query<Page<Campaign>, { status?: string; search?: string; page?: number; limit?: number }>({ query: q => ({ url: 'marketing/campaigns', params: clean(q) }), providesTags: CAMPAIGN }),
+		getMarketingCampaigns: builder.query<Page<Campaign>, { status?: string; channel?: string; search?: string; page?: number; limit?: number }>({ query: q => ({ url: 'marketing/campaigns', params: clean(q) }), providesTags: CAMPAIGN }),
 		getMarketingCampaign: builder.query<CampaignReport, string>({ query: id => `marketing/campaigns/${id}/report`, providesTags: CAMPAIGN }),
+		/** Always asked again: what's written goes on from what's saved now. */
+		getCampaignDraft: builder.query<CampaignDraft, string>({ query: id => `marketing/campaigns/${id}`, providesTags: CAMPAIGN, keepUnusedDataFor: 0 }),
+		/** The email itself, as the first person gets it, or as it went out. */
+		getCampaignEmail: builder.query<{ subject: string; preview: string; html: string; for: string }, string>({ query: id => `marketing/campaigns/${id}/email`, providesTags: CAMPAIGN }),
 		getCampaignPeople: builder.query<Page<CampaignPerson>, { id: string; state?: string; page?: number }>({ query: ({ id, ...q }) => ({ url: `marketing/campaigns/${id}/people`, params: clean(q) }), providesTags: CAMPAIGN }),
-		whoGetsCampaign: builder.query<Who, { everyone: boolean; groups: string[]; exclude: string[]; skipRecent: boolean }>({
+		whoGetsCampaign: builder.query<Who, { channel: Channel; everyone: boolean; groups: string[]; exclude: string[]; skipRecent: boolean }>({
 			query: body => ({ url: 'marketing/campaigns/who', method: 'POST', body }),
 			providesTags: PEOPLE,
 		}),
 		checkMarketingCampaign: builder.query<CampaignCheck, string>({ query: id => `marketing/campaigns/${id}/check`, keepUnusedDataFor: 0 }),
-		createMarketingCampaign: builder.mutation<Campaign, CampaignInput>({ query: body => ({ url: 'marketing/campaigns', method: 'POST', body }), invalidatesTags: CAMPAIGN }),
+		createMarketingCampaign: builder.mutation<CampaignDraft, CampaignInput>({ query: body => ({ url: 'marketing/campaigns', method: 'POST', body }), invalidatesTags: CAMPAIGN }),
 		// Saved as they type: only the lists need to know, once they're opened again.
-		saveMarketingCampaign: builder.mutation<Campaign, { id: string; body: CampaignInput }>({ query: ({ id, body }) => ({ url: `marketing/campaigns/${id}`, method: 'PUT', body }), invalidatesTags: CAMPAIGN }),
+		saveMarketingCampaign: builder.mutation<CampaignDraft, { id: string; body: CampaignInput }>({ query: ({ id, body }) => ({ url: `marketing/campaigns/${id}`, method: 'PUT', body }), invalidatesTags: CAMPAIGN }),
 		deleteMarketingCampaign: builder.mutation<{ ok: true }, string>({ query: id => ({ url: `marketing/campaigns/${id}`, method: 'DELETE' }), invalidatesTags: CAMPAIGN }),
 		sendMarketingCampaign: builder.mutation<Campaign, { id: string; at: string | null; people?: number }>({ query: ({ id, ...body }) => ({ url: `marketing/campaigns/${id}/send`, method: 'POST', body }), invalidatesTags: CAMPAIGN }),
 		moveMarketingCampaign: builder.mutation<Campaign, { id: string; at: string }>({ query: ({ id, at }) => ({ url: `marketing/campaigns/${id}/move`, method: 'POST', body: { at } }), invalidatesTags: CAMPAIGN }),
@@ -364,6 +383,9 @@ export const {
 	useDeleteMarketingGroupMutation,
 	useGetMarketingCampaignsQuery,
 	useGetMarketingCampaignQuery,
+	useGetCampaignDraftQuery,
+	useLazyGetCampaignDraftQuery,
+	useGetCampaignEmailQuery,
 	useGetCampaignPeopleQuery,
 	useWhoGetsCampaignQuery,
 	useCheckMarketingCampaignQuery,

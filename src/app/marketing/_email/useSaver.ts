@@ -79,6 +79,18 @@ export const useSaver = (state: State, store: Store) => {
 		status,
 		message,
 		now: () => run(),
+		/** Saves what isn't saved yet, for before leaving; false when it couldn't. */
+		settle: async () => {
+			for (let i = 0; i < 150 && now.current.state.revision !== saved.current && !held.current; i++) {
+				if (busy.current) await new Promise(r => setTimeout(r, 100));
+				else {
+					const tried = now.current.state.revision;
+					await run();
+					if (saved.current < tried) break;
+				}
+			}
+			return now.current.state.revision === saved.current;
+		},
 		keepMine: () => run(true),
 		/** The design in the editor is the saved one again (its revision starts from 0). */
 		loaded: () => {

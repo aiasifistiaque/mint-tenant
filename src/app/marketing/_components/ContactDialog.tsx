@@ -8,14 +8,20 @@ import { styles } from '@/components/library/config';
 import { Dropdown } from '@/components/library/cl';
 import GuideLink from '@/components/library/tenant/GuideLink';
 import { useSaveMarketingContactMutation } from '@/components/library/store/services/marketingApi';
-import type { Consent, MarketingContact, MarketingView } from '@/components/library/store/services/marketingApi';
+import type { Consent, MailConsent, MarketingContact, MarketingView } from '@/components/library/store/services/marketingApi';
 import { errorText } from '../_lib/format';
 import GroupPicker from './GroupPicker';
 import { Note, help, label, ok } from './ui';
 
+const AGREED = [
+	{ value: 'yes', label: 'Yes, they agreed' },
+	{ value: 'none', label: 'They haven’t agreed yet' },
+	{ value: 'off', label: 'No, they asked to stop' },
+];
+
 /** Add a contact, or change one. Someone who stopped is only switched back on when they asked for it (E9). */
 const ContactDialog: FC<{ open: boolean; onClose: () => void; view: MarketingView; contact?: MarketingContact | null }> = ({ open, onClose, view, contact }) => {
-	const [v, setV] = useState({ name: '', phone: '', email: '', details: {} as Record<string, string>, groups: [] as string[], sms: 'yes' as Consent['can'] });
+	const [v, setV] = useState({ name: '', phone: '', email: '', details: {} as Record<string, string>, groups: [] as string[], sms: 'yes' as Consent['can'], mail: 'yes' as MailConsent['can'] });
 	const [asked, setAsked] = useState(false);
 	const [wasOff, setWasOff] = useState('');
 	const [error, setError] = useState('');
@@ -29,17 +35,21 @@ const ContactDialog: FC<{ open: boolean; onClose: () => void; view: MarketingVie
 			details: Object.fromEntries(Object.entries(contact?.details || {}).map(([k, x]) => [k, String(x)])),
 			groups: contact?.groups || [],
 			sms: contact?.sms.can || 'yes',
+			mail: contact?.mail.can || 'yes',
 		});
 		setAsked(false);
 		setWasOff('');
 		setError('');
 	}, [open]);
 	const set = (patch: Partial<typeof v>) => setV(x => ({ ...x, ...patch }));
-	const back = (contact?.sms.can === 'off' && v.sms !== 'off') || !!wasOff;
+	const { sms, email } = view.channels;
+	/** The address that didn't exist is another one now. */
+	const moved = contact?.mail.can === 'bounced' && v.email.trim().toLowerCase() !== contact.email;
+	const back = (sms && contact?.sms.can === 'off' && v.sms !== 'off') || (email && contact?.mail.can === 'off' && v.mail !== 'off') || !!wasOff;
 	const submit = async () => {
 		setError('');
 		try {
-			await save({ id: contact?._id, body: { ...v, ...(back && asked && { confirmed: true }) } }).unwrap();
+			await save({ id: contact?._id, body: { ...v, sms: sms ? v.sms : undefined, mail: email ? (moved && v.mail === 'bounced' ? 'yes' : v.mail) : undefined, ...(back && asked && { confirmed: true }) } }).unwrap();
 			ok(contact ? 'Contact saved' : 'Contact added');
 			onClose();
 		} catch (e: any) {
@@ -89,25 +99,32 @@ const ContactDialog: FC<{ open: boolean; onClose: () => void; view: MarketingVie
 							<Text {...label}>Groups</Text>
 							<GroupPicker value={v.groups} onChange={groups => set({ groups })} handOnly canAdd />
 						</Box>
-						<Box>
-							<Flex justify='space-between' align='center' mb={1.5}>
-								<Text {...label} mb={0}>
-									Can they get SMS from you?
-								</Text>
-								<GuideLink section='marketing-consent' />
-							</Flex>
-							<Dropdown
-								size='sm'
-								value={v.sms}
-								onChange={sms => set({ sms: sms as Consent['can'] })}
-								items={[
-									{ value: 'yes', label: 'Yes, they agreed' },
-									{ value: 'none', label: 'They haven’t agreed yet' },
-									{ value: 'off', label: 'No, they asked to stop' },
-								]}
-							/>
-							{v.sms !== 'yes' && <Text {...help}>No campaign goes to them.</Text>}
-						</Box>
+						<Grid templateColumns={{ base: '1fr', md: sms && email ? '1fr 1fr' : '1fr' }} gap={4}>
+							{sms && (
+								<Box>
+									<Flex justify='space-between' align='center' mb={1.5}>
+										<Text {...label} mb={0}>
+											Can they get SMS from you?
+										</Text>
+										{!email && <GuideLink section='marketing-consent' />}
+									</Flex>
+									<Dropdown size='sm' value={v.sms} onChange={to => set({ sms: to as Consent['can'] })} items={AGREED} />
+									{v.sms !== 'yes' && <Text {...help}>No SMS campaign goes to them.</Text>}
+								</Box>
+							)}
+							{email && (
+								<Box>
+									<Flex justify='space-between' align='center' mb={1.5}>
+										<Text {...label} mb={0}>
+											{sms ? 'And emails?' : 'Can they get emails from you?'}
+										</Text>
+										<GuideLink section='marketing-consent' />
+									</Flex>
+									<Dropdown size='sm' value={moved && v.mail === 'bounced' ? 'yes' : v.mail} onChange={to => set({ mail: to as MailConsent['can'] })} items={contact?.mail.can === 'bounced' && !moved ? [{ value: 'bounced', label: 'No, the address doesn’t exist' }, ...AGREED.slice(1)] : AGREED} />
+									{v.mail === 'bounced' && !moved ? <Text {...help}>Correct the address above and they get email again.</Text> : v.mail !== 'yes' && !moved && <Text {...help}>No email campaign goes to them.</Text>}
+								</Box>
+							)}
+						</Grid>
 						{back && (
 							<Note tone='warning'>
 								{wasOff || 'They stopped your messages.'}

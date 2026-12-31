@@ -46,7 +46,7 @@ const Templates: FC<{ view: MarketingView; tab: Tab; setTab: (t: Tab) => void; e
 
 export default function TemplatesPage() {
 	const { data } = useGetMarketingQuery();
-	const email = !!data?.emailReady && data.channels.email;
+	const email = !!data?.channels.email;
 	const [editing, setEditing] = useState<Editing>(null);
 	const [tab, setTab] = useState<Tab>('emails');
 	useEffect(() => {

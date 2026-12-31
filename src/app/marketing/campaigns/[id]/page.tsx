@@ -37,15 +37,16 @@ const Campaign: FC<{ view: MarketingView; id: string }> = ({ view, id }) => {
 	return (
 		<>
 			{c.askedBy && <Note>{c.askedBy} asks you to send this. Look it over, then send it from the last step.</Note>}
-			<Composer key={c._id} view={view} campaign={c} startAt={wasOut ? 3 : undefined} />
+			<Composer key={c._id} view={view} channel={c.channel} campaign={c} startAt={wasOut ? 3 : undefined} />
 		</>
 	);
 };
 
 export default function CampaignPage() {
 	const { id } = useParams() as { id: string };
+	const { data } = useGetMarketingCampaignQuery(id);
 	return (
-		<MarketingPage title='SMS campaign' path='marketing-campaigns'>
+		<MarketingPage title={!data ? 'Campaign' : data.channel === 'email' ? 'Email campaign' : 'SMS campaign'} path='marketing-campaigns'>
 			{view => <Campaign view={view} id={id} />}
 		</MarketingPage>
 	);

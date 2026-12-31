@@ -29,12 +29,18 @@ const DAYS = [
 	{ value: 'within', label: 'in the last … days' },
 	{ value: 'older', label: 'more than … days ago' },
 ];
-const DATES = ['added', 'lastSms', 'clicked'];
+const DATES = ['added', 'lastSms', 'lastMail', 'opened', 'clicked'];
 const CHOICES: Record<string, { value: string; label: string }[]> = {
 	sms: [
 		{ value: 'yes', label: 'Gets SMS' },
 		{ value: 'off', label: 'Stopped' },
 		{ value: 'none', label: 'Hasn’t agreed' },
+	],
+	mail: [
+		{ value: 'yes', label: 'Gets email' },
+		{ value: 'off', label: 'Unsubscribed' },
+		{ value: 'none', label: 'Hasn’t agreed' },
+		{ value: 'bounced', label: 'Wrong address' },
 	],
 	source: [
 		{ value: 'typed', label: 'Added by hand' },
@@ -57,21 +63,26 @@ const GroupDialog: FC<{ open: boolean; onClose: () => void; view: MarketingView;
 	const [match, setMatch] = useState<'all' | 'any'>('all');
 	const [rules, setRules] = useState<MarketingRule[]>([]);
 	const [error, setError] = useState('');
-	const [found, setFound] = useState<{ people: number; sms: number; some: MarketingContact[] } | null>(null);
+	const [found, setFound] = useState<{ people: number; sms: number; mail: number; some: MarketingContact[] } | null>(null);
 	const { data: groups } = useGetMarketingGroupsQuery();
 	const [look, looking] = useLookMarketingGroupMutation();
 	const [save, saving] = useSaveMarketingGroupMutation();
 	const turn = useRef(0);
 	const hand = (groups?.doc || []).filter(g => g.kind === 'hand' && g._id !== group?._id);
+	const uses = (channel: 'sms' | 'email', field: string) => view.channels[channel] || rules.some(r => r.field === field);
 	const fields = [
 		...view.details.map(d => ({ value: `details.${d.key}`, label: d.label })),
 		{ value: 'name', label: 'Name' },
 		{ value: 'email', label: 'Email' },
 		{ value: 'phone', label: 'Phone number' },
 		{ value: 'added', label: 'Added' },
-		{ value: 'lastSms', label: 'Last SMS' },
+		// What a channel they don't use would ask, only where a rule has it already.
+		...(uses('sms', 'lastSms') ? [{ value: 'lastSms', label: 'Last SMS' }] : []),
+		...(uses('email', 'lastMail') ? [{ value: 'lastMail', label: 'Last email' }] : []),
+		...(uses('email', 'opened') ? [{ value: 'opened', label: 'Opened an email' }] : []),
 		{ value: 'clicked', label: 'Opened a link' },
-		{ value: 'sms', label: 'SMS' },
+		...(uses('sms', 'sms') ? [{ value: 'sms', label: view.channels.email ? 'Can get SMS' : 'SMS' }] : []),
+		...(uses('email', 'mail') ? [{ value: 'mail', label: 'Can get email' }] : []),
 		{ value: 'source', label: 'Came from' },
 		...(hand.length ? [{ value: 'group', label: 'Group' }] : []),
 	];
@@ -209,7 +220,7 @@ const GroupDialog: FC<{ open: boolean; onClose: () => void; view: MarketingView;
 									</Text>
 									{found && found.people > 0 && (
 										<Text fontSize='12px' color='fg.muted'>
-											{num(found.sms)} can get SMS. For example {found.some.slice(0, 5).map(c => c.name || c.phoneText || c.email).join(', ')}.
+											{[view.channels.sms && `${num(found.sms)} can get SMS`, view.channels.email && `${num(found.mail)} can get email`].filter(Boolean).join(', ')}. For example {found.some.slice(0, 5).map(c => c.name || c.phoneText || c.email).join(', ')}.
 										</Text>
 									)}
 								</Box>

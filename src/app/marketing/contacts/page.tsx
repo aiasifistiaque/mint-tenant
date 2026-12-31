@@ -8,11 +8,11 @@ import { PromptDialog } from '@/components/library';
 import { DataTable, Dropdown, EmptyState, ErrorState, FilterInput, Panel, TableSkeleton } from '@/components/library/cl';
 import { projectHref } from '@/components/library/config/lib/constants/panel';
 import { useDeleteMarketingContactsMutation, useExportMarketingContactsMutation, useGetMarketingContactsQuery, useGetMarketingGroupsQuery, useGroupMarketingContactsMutation } from '@/components/library/store/services/marketingApi';
-import type { MarketingView } from '@/components/library/store/services/marketingApi';
+import type { MarketingContact, MarketingView } from '@/components/library/store/services/marketingApi';
 import ContactDialog from '../_components/ContactDialog';
 import ImportDialog from '../_components/ImportDialog';
 import SourcesDialog from '../_components/SourcesDialog';
-import { CAN, MarketingPage, Pager, failed, ok } from '../_components/ui';
+import { CAN, CAN_MAIL, MarketingPage, Pager, failed, ok } from '../_components/ui';
 import { day, errorText, num, people, plural } from '../_lib/format';
 
 /** Marketing → Contacts (backend docs/marketing/EMAIL_SMS.md ES-04): everyone campaigns can go to, and how they got here. */
@@ -24,11 +24,14 @@ const List = ({ view, dialog, setDialog }: { view: MarketingView; dialog: Dialog
 	const [typed, setTyped] = useState('');
 	const [search, setSearch] = useState('');
 	const [group, setGroup] = useState('');
-	const [sms, setSms] = useState('');
+	/** 'sms:off', 'mail:yes'… */
+	const [can, setCan] = useState('');
+	const { sms, email } = view.channels;
+	const [key, value] = can.split(':');
 	const [page, setPage] = useState(1);
 	const [ids, setIds] = useState<string[]>([]);
 	const [deleting, setDeleting] = useState(false);
-	const { data, isLoading, isFetching, error, refetch } = useGetMarketingContactsQuery({ search, group, sms, page });
+	const { data, isLoading, isFetching, error, refetch } = useGetMarketingContactsQuery({ search, group, ...(key && { [key]: value }), page });
 	const { data: groups } = useGetMarketingGroupsQuery();
 	const [move, moving] = useGroupMarketingContactsMutation();
 	const [remove, removing] = useDeleteMarketingContactsMutation();
@@ -49,11 +52,11 @@ const List = ({ view, dialog, setDialog }: { view: MarketingView; dialog: Dialog
 	useEffect(() => {
 		setPage(1);
 		setIds([]);
-	}, [search, group, sms]);
+	}, [search, group, can]);
 
 	const rows = data?.doc || [];
 	const all = rows.length > 0 && rows.every(r => ids.includes(r._id));
-	const filtered = !!(search || group || sms);
+	const filtered = !!(search || group || can);
 	const put = async (g: string, on: boolean) => {
 		try {
 			await move({ ids, group: g, put: on }).unwrap();
@@ -80,7 +83,7 @@ const List = ({ view, dialog, setDialog }: { view: MarketingView; dialog: Dialog
 				<Panel>
 					<EmptyState
 						title='No contacts yet'
-						description='Bring in the people you want to text: from Excel, from a page here like Customers, or one at a time.'
+						description='Bring in the people you want to reach: from Excel, from a page here like Customers, or one at a time.'
 						action={
 							view.can.write ? (
 								<Flex gap={2} wrap='wrap' justify='center'>
@@ -111,14 +114,27 @@ const List = ({ view, dialog, setDialog }: { view: MarketingView; dialog: Dialog
 							<Box w='170px'>
 								<Dropdown
 									size='sm'
-									value={sms}
-									onChange={setSms}
+									value={can}
+									onChange={setCan}
 									items={[
 										{ value: '', label: 'Everyone' },
-										{ value: 'yes', label: CAN.yes.label },
-										{ value: 'off', label: CAN.off.label },
-										{ value: 'none', label: CAN.none.label },
-										{ value: 'nophone', label: 'No phone number' },
+										...(sms
+											? [
+													{ value: 'sms:yes', label: CAN.yes.label },
+													{ value: 'sms:off', label: email ? 'Stopped your SMS' : CAN.off.label },
+													{ value: 'sms:none', label: email ? 'Hasn’t agreed to SMS' : CAN.none.label },
+													{ value: 'sms:nophone', label: 'No phone number' },
+												]
+											: []),
+										...(email
+											? [
+													{ value: 'mail:yes', label: CAN_MAIL.yes.label },
+													{ value: 'mail:off', label: CAN_MAIL.off.label },
+													{ value: 'mail:none', label: sms ? 'Hasn’t agreed to email' : CAN_MAIL.none.label },
+													{ value: 'mail:bounced', label: CAN_MAIL.bounced.label },
+													{ value: 'mail:noemail', label: 'No email address' },
+												]
+											: []),
 									]}
 								/>
 							</Box>
@@ -182,21 +198,36 @@ const List = ({ view, dialog, setDialog }: { view: MarketingView; dialog: Dialog
 											]
 										: []),
 									{ key: 'name', label: 'Name', render: r => <Text fontSize='inherit' fontWeight='500'>{r.name || 'No name'}</Text> },
-									{ key: 'phone', label: 'Phone', render: r => r.phoneText || <Text fontSize='inherit' color='fg.muted'>None</Text> },
+									...(sms ? [{ key: 'phone', label: 'Phone', render: (r: MarketingContact) => r.phoneText || <Text fontSize='inherit' color='fg.muted'>None</Text> }] : []),
+									...(email ? [{ key: 'email', label: 'Email', render: (r: MarketingContact) => r.email || <Text fontSize='inherit' color='fg.muted'>None</Text> }] : []),
 									{ key: 'groups', label: 'Groups', render: r => <Text fontSize='inherit' color='fg.muted'>{r.groups.map(g => names.get(g)).filter(Boolean).join(', ')}</Text> },
 									{
-										key: 'sms',
-										label: 'SMS',
-										render: r =>
-											r.phone ? (
-												<Badge size='sm' colorPalette={CAN[r.sms.can].color}>
-													{CAN[r.sms.can].label}
-												</Badge>
-											) : (
-												''
-											),
+										key: 'can',
+										label: sms && email ? 'Can get' : sms ? 'SMS' : 'Emails',
+										render: r => (
+											<Flex gap={1.5} wrap='wrap'>
+												{sms && r.phone && (
+													<Badge size='sm' colorPalette={CAN[r.sms.can].color}>
+														{email && r.sms.can !== 'yes' ? `SMS: ${CAN[r.sms.can].label.toLowerCase()}` : CAN[r.sms.can].label}
+													</Badge>
+												)}
+												{email && r.email && (
+													<Badge size='sm' colorPalette={CAN_MAIL[r.mail.can].color}>
+														{sms && r.mail.can === 'none' ? 'Email: hasn’t agreed' : CAN_MAIL[r.mail.can].label}
+													</Badge>
+												)}
+											</Flex>
+										),
 									},
-									{ key: 'last', label: 'Last SMS', render: r => <Text fontSize='inherit' color='fg.muted'>{day(r.lastSmsAt, view.business.timeZone)}</Text> },
+									{
+										key: 'last',
+										label: sms && email ? 'Last message' : sms ? 'Last SMS' : 'Last email',
+										render: r => (
+											<Text fontSize='inherit' color='fg.muted'>
+												{day([sms && r.lastSmsAt, email && r.lastMailAt].filter(Boolean).sort().pop() as string | undefined, view.business.timeZone)}
+											</Text>
+										),
+									},
 								]}
 							/>
 						</Box>

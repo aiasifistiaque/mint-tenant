@@ -3,14 +3,14 @@
 import { FC, ReactNode, useEffect, useRef } from 'react';
 import NextLink from 'next/link';
 import { Badge, Box, Button, Flex, FlexProps, Skeleton, Text } from '@chakra-ui/react';
-import { Check } from 'lucide-react';
+import { Check, Mail, MessageSquareText } from 'lucide-react';
 import { Layout } from '@/components/library';
 import { EmptyState, ErrorState } from '@/components/library/cl';
 import { projectHref } from '@/components/library/config/lib/constants/panel';
 import GuideLink from '@/components/library/tenant/GuideLink';
 import { toaster } from '@/components/ui/toaster';
 import { useGetMarketingQuery } from '@/components/library/store/services/marketingApi';
-import type { CampaignStatus, MarketingView, RecipientState } from '@/components/library/store/services/marketingApi';
+import type { CampaignStatus, Channel, MailConsent, MarketingView, RecipientState } from '@/components/library/store/services/marketingApi';
 import { errorText } from '../_lib/format';
 
 /** What the Marketing pages share: the page's frame (shown only while the widget is on), headings, fields, statuses. */
@@ -228,6 +228,19 @@ export const CAN: Record<'yes' | 'off' | 'none', { label: string; color: string 
 	yes: { label: 'Gets SMS', color: 'green' },
 	off: { label: 'Stopped', color: 'red' },
 	none: { label: 'Hasn’t agreed', color: 'orange' },
+};
+
+/** The same for email. */
+export const CAN_MAIL: Record<MailConsent['can'], { label: string; color: string }> = {
+	yes: { label: 'Gets email', color: 'green' },
+	off: { label: 'Unsubscribed', color: 'red' },
+	none: { label: 'Hasn’t agreed', color: 'orange' },
+	bounced: { label: 'Wrong address', color: 'red' },
+};
+
+export const ChannelIcon: FC<{ channel: Channel; size?: number }> = ({ channel, size = 14 }) => {
+	const Icon = channel === 'email' ? Mail : MessageSquareText;
+	return <Icon size={size} strokeWidth={1.75} aria-label={channel === 'email' ? 'Email' : 'SMS'} style={{ flexShrink: 0 }} />;
 };
 
 /** Previous and next, under a list. */

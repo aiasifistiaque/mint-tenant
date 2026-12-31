@@ -7,13 +7,14 @@ import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { EmptyState, ErrorState, Panel } from '@/components/library/cl';
 import { projectHref } from '@/components/library/config/lib/constants/panel';
 import { useGetMarketingCalendarQuery, useMoveMarketingCampaignMutation } from '@/components/library/store/services/marketingApi';
-import type { CalendarEntry, MarketingView } from '@/components/library/store/services/marketingApi';
+import type { CalendarEntry, Channel, MarketingView } from '@/components/library/store/services/marketingApi';
 import { addDays, dayOf, errorText, fromLocal, num, time, toLocal, when } from '../_lib/format';
-import { STATUS, StatusBadge, failed, ok } from './ui';
+import { ChannelIcon, STATUS, StatusBadge, failed, ok } from './ui';
 
 /**
  * The marketing calendar (backend docs/marketing/EMAIL_SMS.md §6, ES-08), in the business's time zone: everything sent,
- * going out and planned. A campaign that hasn't started can be dragged to another day and keeps its time. A grid on
+ * going out and planned. A project with one channel sees statuses in colour; with both, SMS and email each have a colour,
+ * and a draft is dashed. A campaign that hasn't started can be dragged to another day and keeps its time. A grid on
  * a computer, a list of days on a phone. Also small, on the dashboard.
  */
 
@@ -28,12 +29,19 @@ const shiftMonth = (day: string, n: number) => {
 };
 const movable = (c: CalendarEntry) => c.status === 'draft' || c.status === 'scheduled';
 
-const Entry: FC<{ c: CalendarEntry; tz: string; drag?: boolean }> = ({ c, tz, drag }) => (
+const TONE: Record<Channel, string> = { sms: 'teal', email: 'purple' };
+/** What needs someone keeps its own colour. */
+const toneOf = (c: CalendarEntry, both?: boolean) => (both && !['paused', 'stopped'].includes(c.status) ? TONE[c.channel] : STATUS[c.status].color);
+
+const Entry: FC<{ c: CalendarEntry; tz: string; drag?: boolean; both?: boolean }> = ({ c, tz, drag, both }) => (
 	<Link
 		asChild
 		display='block'
-		colorPalette={STATUS[c.status].color}
-		bg='colorPalette.subtle'
+		colorPalette={toneOf(c, both)}
+		borderWidth='1px'
+		borderStyle={both && c.status === 'draft' ? 'dashed' : 'solid'}
+		borderColor={both && c.status === 'draft' ? 'colorPalette.emphasized' : 'transparent'}
+		bg={both && c.status === 'draft' ? 'transparent' : 'colorPalette.subtle'}
 		color='colorPalette.fg'
 		borderRadius='4px'
 		px={1.5}
@@ -45,20 +53,24 @@ const Entry: FC<{ c: CalendarEntry; tz: string; drag?: boolean }> = ({ c, tz, dr
 		<NextLink
 			href={projectHref(`/marketing/campaigns/${c._id}`)}
 			draggable={drag}
-			title={`${c.name}, ${STATUS[c.status].label.toLowerCase()}, ${when(c.at, tz)}`}
+			title={`${c.name}, ${c.channel === 'email' ? 'email' : 'SMS'}, ${STATUS[c.status].label.toLowerCase()}, ${when(c.at, tz)}`}
 			onDragStart={e => {
 				e.dataTransfer.setData('text/campaign', c._id);
 				e.dataTransfer.effectAllowed = 'move';
 			}}>
-			<Text as='span' display='block' fontSize='inherit' truncate>
-				{time(c.at, tz)} {c.name}
-			</Text>
+			<Flex as='span' align='center' gap={1} minW={0} fontSize='inherit'>
+				{both && <ChannelIcon channel={c.channel} size={11} />}
+				<Text as='span' display='block' fontSize='inherit' truncate>
+					{time(c.at, tz)} {c.name}
+				</Text>
+			</Flex>
 		</NextLink>
 	</Link>
 );
 
 const Calendar: FC<{ view: MarketingView; small?: boolean }> = ({ view, small }) => {
 	const tz = view.business.timeZone;
+	const both = view.channels.sms && view.channels.email;
 	const today = dayOf(Date.now(), tz);
 	const [mode, setMode] = useState<'month' | 'week'>('month');
 	const [at, setAt] = useState(today);
@@ -203,7 +215,7 @@ const Calendar: FC<{ view: MarketingView; small?: boolean }> = ({ view, small })
 										</Flex>
 										<Flex direction='column' gap='3px'>
 											{list.slice(0, list.length > max ? max - 1 : max).map(c => (
-												<Entry key={c._id} c={c} tz={tz} drag={!small && view.can.write && movable(c) && (c.status === 'draft' || view.can.send)} />
+												<Entry key={c._id} c={c} tz={tz} both={both} drag={!small && view.can.write && movable(c) && (c.status === 'draft' || view.can.send)} />
 											))}
 											{list.length > max && (
 												<Link asChild fontSize='11.5px' color='fg.muted' px={1.5}>
@@ -238,9 +250,16 @@ const Calendar: FC<{ view: MarketingView; small?: boolean }> = ({ view, small })
 										<Link key={c._id} asChild _hover={{ textDecoration: 'none' }}>
 											<NextLink href={projectHref(`/marketing/campaigns/${c._id}`)}>
 												<Flex justify='space-between' gap={3} w='full'>
-													<Text fontSize='13px' truncate>
-														{time(c.at, tz)} {c.name}
-													</Text>
+													<Flex align='center' gap={2} minW={0}>
+														{both && (
+															<Box color={`${TONE[c.channel]}.fg`}>
+																<ChannelIcon channel={c.channel} />
+															</Box>
+														)}
+														<Text fontSize='13px' truncate>
+															{time(c.at, tz)} {c.name}
+														</Text>
+													</Flex>
 													<StatusBadge status={c.status} />
 												</Flex>
 											</NextLink>
@@ -251,6 +270,22 @@ const Calendar: FC<{ view: MarketingView; small?: boolean }> = ({ view, small })
 						))}
 						{data && !listed.length && <EmptyState title='Nothing here' description={mode === 'month' ? 'No campaigns this month.' : 'No campaigns this week.'} />}
 					</Box>
+					{both && (
+						<Flex gap={4} px={4} py={2.5} borderTopWidth='1px' borderColor='border.muted' fontSize='12px' color='fg.muted' wrap='wrap'>
+							{(['email', 'sms'] as const).map(k => (
+								<Flex key={k} align='center' gap={1.5}>
+									<Box color={`${TONE[k]}.fg`}>
+										<ChannelIcon channel={k} size={13} />
+									</Box>
+									{k === 'email' ? 'Email' : 'SMS'}
+								</Flex>
+							))}
+							<Flex align='center' gap={1.5} display={{ base: 'none', md: 'flex' }}>
+								<Box w='16px' h='11px' borderWidth='1px' borderStyle='dashed' borderColor='border.emphasized' borderRadius='3px' />
+								Draft
+							</Flex>
+						</Flex>
+					)}
 				</>
 			)}
 		</Panel>

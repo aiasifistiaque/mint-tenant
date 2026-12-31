@@ -25,7 +25,7 @@ const WORDS: Record<OffAction, { title: string; text: string; confirm: string; d
 	},
 	delete: {
 		title: 'Delete all marketing data?',
-		text: 'Every contact, group, campaign, report and saved message is deleted for good, with the list of who stopped your messages. The links in SMS you already sent stop working. This can’t be undone.',
+		text: 'Every contact, group, campaign, report and saved message is deleted for good, with the list of who stopped your messages. The links in SMS and emails you already sent stop working. This can’t be undone.',
 		confirm: 'Delete for good',
 		done: 'All marketing data is deleted.',
 	},

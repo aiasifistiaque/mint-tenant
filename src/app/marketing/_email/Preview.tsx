@@ -16,14 +16,14 @@ import type { Mail } from './store';
 
 /** The email as one of the contacts gets it, what's in the way of sending it, and a test to yourself (backend docs/marketing/EMAIL_SMS.md E9, E10). */
 
-const Check: FC<{ c: EmailCheck; onOpen: (block: string) => void }> = ({ c, onOpen }) => (
+export const Check: FC<{ c: EmailCheck; onOpen?: (block: string) => void }> = ({ c, onOpen }) => (
 	<Flex gap={2} align='flex-start' fontSize='13px' lineHeight='1.5'>
 		<Box mt='3px' flexShrink={0} color={c.stop ? 'orange.fg' : 'fg.muted'}>
 			{c.stop ? <CircleAlert size={14} /> : <Info size={14} />}
 		</Box>
 		<Box>
 			{c.text}{' '}
-			{c.block && (
+			{c.block && onOpen && (
 				<Text as='button' textDecoration='underline' fontWeight='500' onClick={() => onOpen(c.block!)}>
 					Show me
 				</Text>
