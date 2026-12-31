@@ -1,6 +1,6 @@
 /**
  * The site builder lives on its own address (repo mint-builder,
- * builder.mintapp.shop). The panel opens it in a new tab and hands it the
+ * builder.mintapp.dev). The panel opens it in a new tab and hands it the
  * signed-in user's token over postMessage — only to the builder's exact
  * origin, never in the address — and the builder keeps it in its own
  * HttpOnly session cookie (mint-builder src/app/auth/handoff).
@@ -9,7 +9,7 @@
 import { TOKEN_NAME } from '../config/lib/constants/constants';
 
 export const BUILDER_URL = (
-	process.env.NEXT_PUBLIC_BUILDER_URL || (process.env.NODE_ENV === 'production' ? 'https://builder.mintapp.shop' : 'http://localhost:3400')
+	process.env.NEXT_PUBLIC_BUILDER_URL || (process.env.NODE_ENV === 'production' ? 'https://builder.mintapp.dev' : 'http://localhost:3400')
 ).replace(/\/+$/, '');
 
 const BUILDER_ORIGIN = (() => {

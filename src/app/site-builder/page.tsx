@@ -9,7 +9,7 @@ import { BUILDER_URL, GuideLink, openSiteBuilder, useWorkspace } from '@/compone
 
 /**
  * The site builder (backend docs/site-builder) lives on its own address — the
- * mint-builder app, builder.mintapp.shop — with its own full-screen editor.
+ * mint-builder app, builder.mintapp.dev — with its own full-screen editor.
  * This page (/<project>/site-builder, the sidebar's link) opens it in a new
  * tab, signed in as you: the panel hands the builder your session over
  * postMessage (components/library/tenant/siteBuilder.ts), never in the address.
