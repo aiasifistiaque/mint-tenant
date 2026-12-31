@@ -2,13 +2,14 @@ import { SIDEBAR_TAGS } from './commerceApi';
 import mainApi from './mainApi';
 import { saveFile } from './bulkApi';
 import type { MailDomain } from './tenantApi';
+import type { Brand as EmailBrand, EmailDoc, Product as EmailProduct } from '@/app/marketing/_email/types';
 
 /**
  * SMS marketing (backend docs/marketing/EMAIL_SMS.md): the widget's set-up, contacts, groups, campaigns, saved
  * messages, the dashboard and the calendar. Backend: routes-tenant/marketing.router.ts at /p/:project/marketing.
  */
 
-const TAGS = ['marketing', 'marketing-contacts', 'marketing-groups', 'marketing-campaigns', 'marketing-templates', 'marketing-sources'] as const;
+const TAGS = ['marketing', 'marketing-contacts', 'marketing-groups', 'marketing-campaigns', 'marketing-templates', 'marketing-sources', 'marketing-emails', 'marketing-brand'] as const;
 
 /* ----------------------------------------------------------- set-up */
 
@@ -183,6 +184,17 @@ const clean = (o: Record<string, any>) => Object.fromEntries(Object.entries(o).f
 const CAMPAIGN = ['marketing-campaigns'] as any[];
 const PEOPLE = ['marketing-contacts', 'marketing-groups'] as any[];
 
+/* ---------------------------------------------- emails (ES-12) */
+
+/** A saved email. `rev` goes up with every save, and saving needs the one it was opened with. */
+export type SavedEmail = { _id: string; name: string; subject: string; preview: string; design: EmailDoc; rev: number; updatedAt: string; updatedBy: string };
+export type EmailStarter = { key: string; name: string; about: string; subject: string; preview: string; design: EmailDoc };
+/** `brand`: what emails get; `own`: what was set here; `standard`: what it'd be without that. */
+export type EmailBrandView = { brand: EmailBrand; own: Partial<EmailBrand>; standard: EmailBrand };
+export type EmailCheck = { stop: boolean; code: string; text: string; block?: string };
+export type EmailPreview = { html: string; text: string; subject: string; preview: string; for: { _id: string; name: string; email: string } | null; bytes: number; checks: EmailCheck[] };
+type EmailParts = { doc: EmailDoc; subject: string; preview: string };
+
 export const marketingApi = mainApi.enhanceEndpoints({ addTagTypes: [...TAGS] }).injectEndpoints({
 	endpoints: builder => ({
 		getMarketing: builder.query<MarketingView, void>({ query: () => 'marketing', providesTags: ['marketing'] as any }),
@@ -296,6 +308,26 @@ export const marketingApi = mainApi.enhanceEndpoints({ addTagTypes: [...TAGS] })
 			invalidatesTags: ['marketing-templates'] as any,
 		}),
 		deleteSavedMessage: builder.mutation<{ ok: true }, string>({ query: id => ({ url: `marketing/templates/${id}`, method: 'DELETE' }), invalidatesTags: ['marketing-templates'] as any }),
+
+		/* emails */
+		getMarketingEmails: builder.query<{ doc: SavedEmail[]; total: number; page: number; limit: number }, { page?: number; search?: string }>({
+			query: params => ({ url: 'marketing/email/designs', params }),
+			providesTags: ['marketing-emails'] as any,
+		}),
+		// Always asked again: the designer starts from what's saved now.
+		getMarketingEmail: builder.query<SavedEmail, string>({ query: id => `marketing/email/designs/${id}`, keepUnusedDataFor: 0 }),
+		createMarketingEmail: builder.mutation<SavedEmail, { name?: string; subject?: string; preview?: string; design?: EmailDoc }>({ query: body => ({ url: 'marketing/email/designs', method: 'POST', body }), invalidatesTags: ['marketing-emails'] as any }),
+		saveMarketingEmail: builder.mutation<SavedEmail, { id: string; rev: number; name?: string; subject?: string; preview?: string; design?: EmailDoc }>({
+			query: ({ id, ...body }) => ({ url: `marketing/email/designs/${id}`, method: 'PUT', body }),
+			invalidatesTags: ['marketing-emails'] as any,
+		}),
+		deleteMarketingEmail: builder.mutation<{ ok: true }, string>({ query: id => ({ url: `marketing/email/designs/${id}`, method: 'DELETE' }), invalidatesTags: ['marketing-emails'] as any }),
+		getEmailStarters: builder.query<{ doc: EmailStarter[] }, 'en' | 'bn'>({ query: lang => `marketing/email/starters?lang=${lang}`, providesTags: ['marketing-brand'] as any }),
+		getEmailProducts: builder.query<{ store: boolean; doc: EmailProduct[]; address: string }, string>({ query: search => ({ url: 'marketing/email/products', params: { search } }), providesTags: ['marketing-brand'] as any }),
+		getEmailBrand: builder.query<EmailBrandView, void>({ query: () => 'marketing/email/brand', providesTags: ['marketing-brand', 'marketing'] as any }),
+		saveEmailBrand: builder.mutation<EmailBrandView, Partial<Record<keyof EmailBrand, any>>>({ query: body => ({ url: 'marketing/email/brand', method: 'PUT', body }), invalidatesTags: ['marketing-brand'] as any }),
+		previewMarketingEmail: builder.mutation<EmailPreview, EmailParts & { contact?: string }>({ query: body => ({ url: 'marketing/email/preview', method: 'POST', body }) }),
+		testMarketingEmail: builder.mutation<{ ok: true; message: string }, EmailParts & { to: string; contact?: string }>({ query: body => ({ url: 'marketing/email/test', method: 'POST', body }) }),
 	}),
 });
 
@@ -345,4 +377,16 @@ export const {
 	useGetSavedMessagesQuery,
 	useSaveSavedMessageMutation,
 	useDeleteSavedMessageMutation,
+	useGetMarketingEmailsQuery,
+	useGetMarketingEmailQuery,
+	useLazyGetMarketingEmailQuery,
+	useCreateMarketingEmailMutation,
+	useSaveMarketingEmailMutation,
+	useDeleteMarketingEmailMutation,
+	useGetEmailStartersQuery,
+	useGetEmailProductsQuery,
+	useGetEmailBrandQuery,
+	useSaveEmailBrandMutation,
+	usePreviewMarketingEmailMutation,
+	useTestMarketingEmailMutation,
 } = marketingApi;
