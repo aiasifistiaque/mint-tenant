@@ -62,6 +62,9 @@ export const Preview: FC<{ projectKey: string; theme: WidgetTheme; name: string;
 	const [html, setHtml] = useState('');
 	// The cart's preview shows two sample products in the shop's currency (mint.js draws them; nothing is fetched).
 	const config = JSON.stringify({ theme, widgets: { [name]: { options: settings.options, texts: settings.texts } }, shop: { currency: currency || 'USD' } });
+	// In a page's corner, as a header has it; the Sign-up form as a page or a footer does.
+	const inPage = name === 'signup' && settings.options.layout !== 'button';
+	const place = inPage ? (settings.options.layout === 'card' ? 'max-width:380px;margin:0 auto' : '') : 'display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:wrap';
 	useEffect(() => {
 		// Typing in a text box shouldn't reload the preview on every key.
 		const t = setTimeout(() => {
@@ -72,13 +75,13 @@ export const Preview: FC<{ projectKey: string; theme: WidgetTheme; name: string;
 					`<script>window.__MINT_PREVIEW__=${safe}</script>` +
 					// Browsers don't let a sandboxed frame reach a local API (dev), so say so rather than stay blank.
 					`<script src="${API_ORIGIN}/public/mint.js" data-key="${projectKey}" onerror="window.__mintFailed=1"></script></head>` +
-					`<body><div style="display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:wrap">${snippet}</div>` +
+					`<body><div style="${place}">${snippet}</div>` +
 					`<p id="failed" hidden style="font-size:13px;opacity:.7">The preview couldn’t load mint.js from ${API_ORIGIN}.</p>` +
 					`<script>if(window.__mintFailed)document.getElementById('failed').hidden=false</script></body></html>`
 			);
 		}, 350);
 		return () => clearTimeout(t);
-	}, [config, dark, projectKey, snippet]);
+	}, [config, dark, projectKey, snippet, place]);
 	return (
 		<Box>
 			<Flex
@@ -106,7 +109,7 @@ export const Preview: FC<{ projectKey: string; theme: WidgetTheme; name: string;
 				as='iframe'
 				{...({ sandbox: 'allow-scripts', srcDoc: html, title: 'Widget preview' } as any)}
 				w='full'
-				h={height}
+				h={name === 'signup' ? '480px' : height}
 				borderWidth='1px'
 				borderColor='border'
 				borderRadius='md'
@@ -156,6 +159,12 @@ export const SnippetHelp: FC<{ name: string }> = ({ name }) => (
 			<>
 				{' '}
 				For a login just for one customer role, e.g. a sellers’ page: <code>data-customer-role=&quot;seller&quot;</code>.
+			</>
+		)}
+		{name === 'signup' && (
+			<>
+				{' '}
+				For your footer, on one line: <code>data-layout=&quot;line&quot;</code>.
 			</>
 		)}
 		{name === 'cart' && (

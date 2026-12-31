@@ -458,7 +458,8 @@ export type WebhookEvent = 'create' | 'update' | 'delete' | 'publish' | 'unpubli
 export type WidgetOption = {
 	key: string;
 	label: string;
-	kind: 'select' | 'boolean' | 'text' | 'number';
+	/** group: a Marketing group (the Sign-up form's, ES-14). */
+	kind: 'select' | 'boolean' | 'text' | 'number' | 'group';
 	options?: { value: string; label: string }[];
 	default: any;
 	help: string;
@@ -1664,11 +1665,12 @@ export const tenantApi = mainApi.injectEndpoints({
 
 		/* ---------------------------------------- site widgets (docs/widgets) */
 		getWidgets: builder.query<WidgetsView, void>({
-			query: () => 'widgets',
+			// The Sign-up form is only offered to a panel that has Marketing.
+			query: () => 'widgets?with=marketing',
 			providesTags: ['tenant-widgets'],
 		}),
 		saveWidgets: builder.mutation<WidgetsView, WidgetsPatch>({
-			query: body => ({ url: 'widgets', method: 'PUT', body }),
+			query: body => ({ url: 'widgets?with=marketing', method: 'PUT', body }),
 			invalidatesTags: ['tenant-widgets'],
 		}),
 		getWidgetsShop: builder.query<ShopView, void>({

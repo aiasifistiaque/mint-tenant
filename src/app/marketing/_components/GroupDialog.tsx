@@ -46,6 +46,8 @@ const CHOICES: Record<string, { value: string; label: string }[]> = {
 		{ value: 'typed', label: 'Added by hand' },
 		{ value: 'import', label: 'Imported' },
 		{ value: 'page', label: 'From a page here' },
+		{ value: 'form', label: 'The sign-up form' },
+		{ value: 'api', label: 'Your own server' },
 	],
 };
 const needsValue = (r: MarketingRule) => !['filled', 'empty'].includes(r.op);

@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import NextLink from 'next/link';
 import { Badge, Box, Button, Checkbox, Flex, IconButton, Menu, Portal, Text } from '@chakra-ui/react';
-import { Ellipsis, ListPlus, Plus, Upload } from 'lucide-react';
+import { Ellipsis, Globe, ListPlus, Plus, Upload } from 'lucide-react';
 import { PromptDialog } from '@/components/library';
 import { DataTable, Dropdown, EmptyState, ErrorState, FilterInput, Panel, TableSkeleton } from '@/components/library/cl';
 import { projectHref } from '@/components/library/config/lib/constants/panel';
@@ -12,7 +13,7 @@ import type { MarketingContact, MarketingView } from '@/components/library/store
 import ContactDialog from '../_components/ContactDialog';
 import ImportDialog from '../_components/ImportDialog';
 import SourcesDialog from '../_components/SourcesDialog';
-import { CAN, CAN_MAIL, MarketingPage, Pager, failed, ok } from '../_components/ui';
+import { CAN, CAN_MAIL, WAITING, MarketingPage, Pager, failed, ok } from '../_components/ui';
 import { day, errorText, num, people, plural } from '../_lib/format';
 
 /** Marketing → Contacts (backend docs/marketing/EMAIL_SMS.md ES-04): everyone campaigns can go to, and how they got here. */
@@ -213,7 +214,7 @@ const List = ({ view, dialog, setDialog }: { view: MarketingView; dialog: Dialog
 												)}
 												{email && r.email && (
 													<Badge size='sm' colorPalette={CAN_MAIL[r.mail.can].color}>
-														{sms && r.mail.can === 'none' ? 'Email: hasn’t agreed' : CAN_MAIL[r.mail.can].label}
+														{r.waiting ? WAITING : sms && r.mail.can === 'none' ? 'Email: hasn’t agreed' : CAN_MAIL[r.mail.can].label}
 													</Badge>
 												)}
 											</Flex>
@@ -284,6 +285,14 @@ export default function ContactsPage() {
 											<ListPlus size={14} />
 											Contacts from a page
 										</Menu.Item>
+										{view.can.setup && (
+											<Menu.Item value='form' asChild>
+												<NextLink href={projectHref('/widgets?add=signup')}>
+													<Globe size={14} />
+													Sign-up form for your website
+												</NextLink>
+											</Menu.Item>
+										)}
 										<Menu.Item value='export' onClick={() => download().unwrap().catch(failed)}>
 											Download as CSV
 										</Menu.Item>

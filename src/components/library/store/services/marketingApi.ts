@@ -87,7 +87,9 @@ export type MarketingContact = {
 	groups: string[];
 	sms: Consent;
 	mail: MailConsent;
-	source: { how: 'typed' | 'import' | 'page'; file?: string; route?: string; title?: string; record?: string };
+	/** Signed up with the website's form, and hasn't pressed the button in the email yet. */
+	waiting?: boolean;
+	source: { how: 'typed' | 'import' | 'page' | 'form' | 'api'; file?: string; route?: string; title?: string; record?: string };
 	lastSmsAt: string | null;
 	lastMailAt: string | null;
 	lastOpenAt: string | null;

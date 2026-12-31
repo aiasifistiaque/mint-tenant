@@ -11,6 +11,7 @@ import { useSaveWidgetsAuthMutation, useSaveWidgetsMutation } from '@/components
 import type { AuthMapping, AuthView, ShopView, WidgetSettings, WidgetType, WidgetsView } from '@/components/library/store/services/tenantApi';
 import ShopPanel from './ShopPanel';
 import CustomersStep from './CustomersStep';
+import { GroupField, SignUpNotes, askFor, marketingMissing } from './SignUpSetup';
 import { Code, OptionInput, Preview, SHOP_WIDGETS, SnippetHelp, help, isAdded, label } from './parts';
 import { Dropdown } from '@/components/library/cl';
 
@@ -28,7 +29,7 @@ const EVERYONE = '__everyone';
 
 /** What's planned next (docs/widgets) — shown greyed in the picker so tenants know what's coming. */
 const COMING = [
-	{ title: 'Forms', text: 'Contact and newsletter forms drawn from your models, with spam protection.' },
+	{ title: 'Forms', text: 'Contact and request forms drawn from your models, with spam protection.' },
 	{ title: 'Booking', text: 'Free slots worked out on the server — no double bookings.' },
 	{ title: 'WhatsApp button', text: 'A floating button that opens a chat with a ready message.' },
 	{ title: 'Cookie consent', text: 'Your tracking tags fire only after visitors agree.' },
@@ -126,7 +127,7 @@ const WidgetWizard: FC<Props> = ({ open, onClose, onMarketing, data, editing, st
 	const type: WidgetType | undefined = data.catalog.find(t => t.name === name);
 	const steps = stepsOf(name, !!editing);
 	const at = steps[step];
-	const missing = shopMissing(name, shop);
+	const missing = shopMissing(name, shop) || marketingMissing(name, marketing);
 	const free = useMemo(() => data.catalog.filter(t => !isAdded(data.widgets[t.name])), [data]);
 
 	// A fresh start each time it opens: the picker (or the widget being edited) with its saved settings.
@@ -143,6 +144,11 @@ const WidgetWizard: FC<Props> = ({ open, onClose, onMarketing, data, editing, st
 		// MINT's Customers unless a model was chosen before (the step offers a likely one).
 		setMapping(auth?.auth || null);
 	}, [open]);
+
+	// A new Sign-up form asks for what this project can send.
+	useEffect(() => {
+		if (open && !editing && name === 'signup' && marketing) setValue(v => v && { ...v, options: { ...v.options, ask: askFor(marketing) } });
+	}, [open, name, !!marketing]);
 
 	const pick = (n: string) => {
 		setName(n);
@@ -266,11 +272,11 @@ const WidgetWizard: FC<Props> = ({ open, onClose, onMarketing, data, editing, st
 													fontSize='12px'
 													color='fg.muted'
 													lineHeight='1.5'>
-													SMS campaigns to your customers, with contacts, a calendar and a dashboard. For your team, not your website.
+													Email and SMS campaigns to your customers, with contacts, a calendar and a dashboard. For your team, not your website.
 												</Text>
 											</Box>
 										)}
-										{COMING.map(c => (
+										{COMING.filter(c => !data.catalog.some(t => t.title === c.title)).map(c => (
 											<Box
 												key={c.title}
 												p={3}
@@ -343,6 +349,12 @@ const WidgetWizard: FC<Props> = ({ open, onClose, onMarketing, data, editing, st
 										mb={4}>
 										{type.description}
 									</Text>
+									{name === 'signup' && (
+										<SignUpNotes
+											ask={value.options.ask}
+											onMarketing={onMarketing}
+										/>
+									)}
 									{type.options.length === 0 && (
 										<Text
 											fontSize='13px'
@@ -353,7 +365,7 @@ const WidgetWizard: FC<Props> = ({ open, onClose, onMarketing, data, editing, st
 									<Flex
 										direction='column'
 										gap={4}>
-										{type.options.map(o => (
+										{type.options.filter(o => !(name === 'signup' && o.key === 'confirm' && value.options.ask === 'phone')).map(o => (
 											<Box key={o.key}>
 												{o.kind !== 'boolean' && <Text {...label}>{o.label}</Text>}
 												{o.key === 'customerRole' ? (
@@ -362,6 +374,11 @@ const WidgetWizard: FC<Props> = ({ open, onClose, onMarketing, data, editing, st
 														value={value.options[o.key] || EVERYONE}
 														onChange={(v: string) => setValue({ ...value, options: { ...value.options, [o.key]: v === EVERYONE ? '' : v } })}
 														items={[{ value: EVERYONE, label: 'Everyone — one login for all' }, ...customerRoles.map(r => ({ value: r.value, label: r.label }))]}
+													/>
+												) : o.kind === 'group' ? (
+													<GroupField
+														value={value.options[o.key] || ''}
+														onChange={v => setValue({ ...value, options: { ...value.options, [o.key]: v } })}
 													/>
 												) : (
 													<OptionInput
@@ -388,7 +405,7 @@ const WidgetWizard: FC<Props> = ({ open, onClose, onMarketing, data, editing, st
 									<Grid
 										templateColumns={{ base: '1fr', md: '1fr 1fr' }}
 										gap={3}>
-										{type.texts.map(t => (
+										{type.texts.filter(t => !(name === 'signup' && value.options.ask === 'phone' && (t.key === 'check' || t.key.startsWith('confirm')))).map(t => (
 											<Box key={t.key}>
 												<Text {...label}>{t.label}</Text>
 												<Input

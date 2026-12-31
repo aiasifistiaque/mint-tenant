@@ -10,7 +10,7 @@ import { projectHref } from '@/components/library/config/lib/constants/panel';
 import { useDeleteMarketingContactsMutation, useGetMarketingContactQuery, useGetMarketingGroupsQuery } from '@/components/library/store/services/marketingApi';
 import type { MarketingContact, MarketingView } from '@/components/library/store/services/marketingApi';
 import ContactDialog from '../../_components/ContactDialog';
-import { CAN, CAN_MAIL, ChannelIcon, MarketingPage, PERSON, failed, ok } from '../../_components/ui';
+import { CAN, CAN_MAIL, WAITING, ChannelIcon, MarketingPage, PERSON, failed, ok } from '../../_components/ui';
 import { errorText, when } from '../../_lib/format';
 
 /** One contact (backend docs/marketing/EMAIL_SMS.md ES-04): what we know, whether they may be messaged and why, everything they were sent. */
@@ -26,8 +26,8 @@ const Fact: FC<{ name: string; children: ReactNode }> = ({ name, children }) => 
 	</Box>
 );
 
-const HOW: Record<string, string> = { typed: 'set by hand', import: 'from an imported list', page: 'from a page', link: 'with the link in a message', inbox: 'with the button in their inbox', server: 'their mail server said so' };
-const from = (c: MarketingContact) => (c.source.how === 'import' ? `Imported${c.source.file ? ` from ${c.source.file}` : ''}` : c.source.how === 'page' ? `From the page ${c.source.title || c.source.route || ''}` : 'Added by hand');
+const HOW: Record<string, string> = { form: 'with the sign-up form', confirm: 'with the button in the email', api: 'by your own server', typed: 'set by hand', import: 'from an imported list', page: 'from a page', link: 'with the link in a message', inbox: 'with the button in their inbox', server: 'their mail server said so' };
+const from = (c: MarketingContact) => (c.source.how === 'import' ? `Imported${c.source.file ? ` from ${c.source.file}` : ''}` : c.source.how === 'form' ? 'Signed up on your website' : c.source.how === 'api' ? 'Added by your own server' : c.source.how === 'page' ? `From the page ${c.source.title || c.source.route || ''}` : 'Added by hand');
 
 const Contact: FC<{ view: MarketingView; id: string }> = ({ view, id }) => {
 	const router = useRouter();
@@ -52,7 +52,7 @@ const Contact: FC<{ view: MarketingView; id: string }> = ({ view, id }) => {
 						)}
 						{view.channels.email && c.email && (
 							<Badge size='sm' colorPalette={CAN_MAIL[c.mail.can].color}>
-								{CAN_MAIL[c.mail.can].label}
+								{c.waiting ? WAITING : CAN_MAIL[c.mail.can].label}
 							</Badge>
 						)}
 					</Flex>
@@ -77,7 +77,7 @@ const Contact: FC<{ view: MarketingView; id: string }> = ({ view, id }) => {
 					{view.channels.sms && (
 						<Fact name='SMS'>
 							{CAN[c.sms.can].label}
-							{c.sms.at && (
+							{c.sms.at && c.sms.can !== 'none' && (
 								<Text fontSize='12px' color='fg.muted'>
 									{HOW[c.sms.how] || ''} {when(c.sms.at, tz)}
 								</Text>
@@ -86,8 +86,8 @@ const Contact: FC<{ view: MarketingView; id: string }> = ({ view, id }) => {
 					)}
 					{view.channels.email && (
 						<Fact name='Emails'>
-							{CAN_MAIL[c.mail.can].label}
-							{c.mail.at && (
+							{c.waiting ? 'Hasn’t pressed the button in the email yet' : CAN_MAIL[c.mail.can].label}
+							{c.mail.at && c.mail.can !== 'none' && (
 								<Text fontSize='12px' color='fg.muted'>
 									{HOW[c.mail.how] || ''} {when(c.mail.at, tz)}
 								</Text>

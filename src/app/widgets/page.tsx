@@ -8,10 +8,12 @@ import { Dropdown, EmptyState, Panel } from '@/components/library/cl';
 import { useProjectKey, useWorkspace } from '@/components/library/tenant';
 import GuideLink from '@/components/library/tenant/GuideLink';
 import { toaster } from '@/components/ui/toaster';
+import { useGetMarketingQuery } from '@/components/library/store/services/marketingApi';
 import { useGetWidgetsAuthQuery, useGetWidgetsQuery, useGetWidgetsShopQuery, useSaveWidgetsMutation } from '@/components/library/store/services/tenantApi';
 import type { WidgetTheme, WidgetType, WidgetsView } from '@/components/library/store/services/tenantApi';
 import MarketingCard from './_components/MarketingCard';
 import ShopPanel from './_components/ShopPanel';
+import { SignUpPeople, marketingMissing } from './_components/SignUpSetup';
 import WidgetWizard, { shopMissing } from './_components/WidgetWizard';
 import { Code, SHOP_WIDGETS, SnippetHelp, help, isAdded, label } from './_components/parts';
 
@@ -93,9 +95,10 @@ const AddedWidget: FC<{
 					fontSize='13px'
 					color='orange.fg'
 					mb={3}>
-					{missing} Set it up in the Shop below, then switch this on.
+					{missing} {type.name === 'signup' ? 'Turn it on below, then switch this on.' : 'Set it up in the Shop below, then switch this on.'}
 				</Text>
 			)}
+			{type.name === 'signup' && <SignUpPeople group={value.options.group} />}
 			<Text {...label}>Put it on a page</Text>
 			<Code>{type.snippet}</Code>
 			<SnippetHelp name={type.name} />
@@ -218,6 +221,7 @@ export default function WidgetsPage() {
 	const allowed = can('build');
 	const { data, isLoading } = useGetWidgetsQuery(undefined, { skip: !allowed });
 	const { data: shop } = useGetWidgetsShopQuery(undefined, { skip: !allowed });
+	const { data: mview } = useGetMarketingQuery(undefined, { skip: !allowed });
 	const { data: auth, isError: authMissing } = useGetWidgetsAuthQuery(undefined, { skip: !allowed });
 	const [save, removing] = useSaveWidgetsMutation();
 	const [wizard, setWizard] = useState<{ editing: string | null; start?: string } | null>(null);
@@ -300,7 +304,7 @@ export default function WidgetsPage() {
 						actions={<GuideLink section='add-widget' />}>
 						<EmptyState
 							title='No widgets yet'
-							description='Add sign-in, a cart, checkout or order history to your site. A short setup walks you through each one — then you paste one line of code where it should appear.'
+							description='Add sign-in, a sign-up form, a cart, checkout or order history to your site. A short setup walks you through each one — then you paste one line of code where it should appear.'
 							action={addButton}
 						/>
 					</Panel>
@@ -324,7 +328,7 @@ export default function WidgetsPage() {
 								key={type.name}
 								type={type}
 								data={data}
-								missing={shopMissing(type.name, shop)}
+								missing={shopMissing(type.name, shop) || marketingMissing(type.name, mview)}
 								onEdit={() => setWizard({ editing: type.name })}
 								onRemove={() => setRemoval(type)}
 							/>

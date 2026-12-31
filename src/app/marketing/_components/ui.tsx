@@ -238,6 +238,9 @@ export const CAN_MAIL: Record<MailConsent['can'], { label: string; color: string
 	bounced: { label: 'Wrong address', color: 'red' },
 };
 
+/** Signed up on the website, and the email with the button isn't answered yet. */
+export const WAITING = 'Waiting to confirm';
+
 export const ChannelIcon: FC<{ channel: Channel; size?: number }> = ({ channel, size = 14 }) => {
 	const Icon = channel === 'email' ? Mail : MessageSquareText;
 	return <Icon size={size} strokeWidth={1.75} aria-label={channel === 'email' ? 'Email' : 'SMS'} style={{ flexShrink: 0 }} />;
