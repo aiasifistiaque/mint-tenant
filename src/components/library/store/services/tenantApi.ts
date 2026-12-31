@@ -714,6 +714,8 @@ export type MailAccount = {
 	port: number;
 	secure: boolean;
 	email: string;
+	/** The login when it isn't the address (Amazon SES, SendGrid, Brevo…). */
+	username: string;
 	isDefault: boolean;
 	verifiedAt: string | null;
 	lastError: string;
@@ -721,7 +723,10 @@ export type MailAccount = {
 	createdAt: string;
 	updatedAt: string;
 };
-export type MailAccountInput = { name: string; fromName: string; host: string; port: number; email: string; password: string };
+export type MailAccountInput = { name: string; fromName: string; host: string; port: number; email: string; username: string; password: string };
+/** Is an address ready for sending to many people (backend mailDomain.function.ts, docs/marketing ES-10). */
+export type MailDomainItem = { key: string; state: 'good' | 'fix' | 'look'; title: string; text: string; record?: { type: string; name: string; value: string } };
+export type MailDomain = { domain: string; provider: string; ready: boolean; summary: string; items: MailDomainItem[]; at: string };
 export type MailAccountsView = { doc: MailAccount[]; messages: MailLogEntry[]; ports: number[]; fallback: string | null };
 /* How a project's emails look (backend routes-tenant/mailDesigns.router.ts, docs/messaging M-03a). */
 export type MailDesignInput = {
@@ -1729,12 +1734,13 @@ export const tenantApi = mainApi.injectEndpoints({
 		}),
 		addMailAccount: builder.mutation<{ doc: MailAccount[] }, MailAccountInput>({
 			query: body => ({ url: 'mail-accounts', method: 'POST', body }),
-			invalidatesTags: ['tenant-mail-accounts', 'history'],
+			invalidatesTags: ['tenant-mail-accounts', 'history', 'marketing' as any],
 		}),
 		updateMailAccount: builder.mutation<{ doc: MailAccount[] }, MailAccountInput & { id: string }>({
 			query: ({ id, ...body }) => ({ url: `mail-accounts/${id}`, method: 'PUT', body }),
-			invalidatesTags: ['tenant-mail-accounts', 'history'],
+			invalidatesTags: ['tenant-mail-accounts', 'history', 'marketing' as any],
 		}),
+		getMailDomain: builder.query<MailDomain, string>({ query: id => `mail-accounts/${id}/domain`, keepUnusedDataFor: 0 }),
 		setDefaultMailAccount: builder.mutation<{ doc: MailAccount[] }, string>({
 			query: id => ({ url: `mail-accounts/${id}/default`, method: 'POST' }),
 			invalidatesTags: ['tenant-mail-accounts', 'history'],
@@ -1745,7 +1751,7 @@ export const tenantApi = mainApi.injectEndpoints({
 		}),
 		removeMailAccount: builder.mutation<{ doc: MailAccount[] }, string>({
 			query: id => ({ url: `mail-accounts/${id}`, method: 'DELETE' }),
-			invalidatesTags: ['tenant-mail-accounts', 'history'],
+			invalidatesTags: ['tenant-mail-accounts', 'history', 'marketing' as any],
 		}),
 		/* ------------------------ the project's AI chatbot (backend docs/chatbot) */
 		getChatbot: builder.query<ChatbotView, void>({
@@ -2129,6 +2135,7 @@ export const {
 	useTestMailAccountMutation,
 	useAddMailAccountMutation,
 	useUpdateMailAccountMutation,
+	useGetMailDomainQuery,
 	useSetDefaultMailAccountMutation,
 	useSendMailAccountTestMutation,
 	useRemoveMailAccountMutation,

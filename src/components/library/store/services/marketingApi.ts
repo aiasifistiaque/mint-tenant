@@ -1,6 +1,7 @@
 import { SIDEBAR_TAGS } from './commerceApi';
 import mainApi from './mainApi';
 import { saveFile } from './bulkApi';
+import type { MailDomain } from './tenantApi';
 
 /**
  * SMS marketing (backend docs/marketing/EMAIL_SMS.md): the widget's set-up, contacts, groups, campaigns, saved
@@ -39,6 +40,12 @@ export type MarketingSms = {
 	balance?: MarketingBalance | null;
 };
 
+export type MailLimits = { perHour: number; perDay: number; own: boolean; usual: { perHour: number; perDay: number } };
+/** One of the project's email accounts, as set-up offers it. */
+export type MarketingMailChoice = { _id: string; name: string; email: string; fromName: string; provider: string; bulk: boolean; isDefault: boolean; limits: MailLimits };
+/** The one campaigns go out through; only the name, address and `tested` for those who can't write. */
+export type MarketingMail = { name: string; email: string; fromName: string; tested: boolean } & Partial<Omit<MarketingMailChoice, 'name' | 'email' | 'fromName'>> & { account?: string; test?: { ok: boolean; message: string; at: string; to: string } | null };
+
 export type MarketingRules = { from: number; to: number; skipRecent: boolean; monthlyLimit: number; stopWord: string };
 export type MarketingDetail = { key: string; label: string };
 
@@ -46,16 +53,22 @@ export type MarketingView = {
 	status: 'none' | 'setup' | 'on' | 'off';
 	can: { view: boolean; write: boolean; send: boolean; setup: boolean };
 	channels: { sms: boolean; email: boolean };
+	/** Email can be chosen on this server. */
+	emailReady: boolean;
 	business: { name: string; address: string; timeZone: string; country: string };
 	rules: MarketingRules;
 	details: MarketingDetail[];
 	country: { code: string; name: string; dialCode: string };
 	gateways: MarketingGateway[];
 	sms: MarketingSms | null;
+	mail: MarketingMail | null;
+	/** For those who set it up. */
+	mailAccounts?: MarketingMailChoice[];
+	mayConnect?: boolean;
 	linkBase: string;
 	contacts: number;
 	turnedOnAt: string | null;
-	problems: { step: 'sms' | 'business'; text: string }[];
+	problems: { step: 'sms' | 'email' | 'business'; text: string }[];
 };
 
 /* --------------------------------------------------------- contacts */
@@ -173,7 +186,7 @@ const PEOPLE = ['marketing-contacts', 'marketing-groups'] as any[];
 export const marketingApi = mainApi.enhanceEndpoints({ addTagTypes: [...TAGS] }).injectEndpoints({
 	endpoints: builder => ({
 		getMarketing: builder.query<MarketingView, void>({ query: () => 'marketing', providesTags: ['marketing'] as any }),
-		saveMarketing: builder.mutation<MarketingView, { channels?: { sms: boolean; email: boolean }; business?: Partial<MarketingView['business']>; rules?: Partial<MarketingRules> }>({
+		saveMarketing: builder.mutation<MarketingView, { channels?: { sms?: boolean; email?: boolean }; business?: Partial<MarketingView['business']>; rules?: Partial<MarketingRules> }>({
 			query: body => ({ url: 'marketing', method: 'PUT', body }),
 			invalidatesTags: ['marketing', ...CAMPAIGN],
 		}),
@@ -185,6 +198,15 @@ export const marketingApi = mainApi.enhanceEndpoints({ addTagTypes: [...TAGS] })
 			query: body => ({ url: 'marketing/sms/test', method: 'POST', body }),
 			invalidatesTags: ['marketing', ...CAMPAIGN],
 		}),
+		saveMarketingMail: builder.mutation<MarketingView, { account: string; perHour?: number | null; perDay?: number | null }>({
+			query: body => ({ url: 'marketing/mail', method: 'PUT', body }),
+			invalidatesTags: ['marketing', 'tenant-mail-accounts' as any, ...CAMPAIGN],
+		}),
+		testMarketingMail: builder.mutation<{ ok: boolean; message: string; view: MarketingView }, { to: string }>({
+			query: body => ({ url: 'marketing/mail/test', method: 'POST', body }),
+			invalidatesTags: ['marketing', 'tenant-mail-accounts' as any, ...CAMPAIGN],
+		}),
+		getMarketingMailDomain: builder.query<MailDomain, string>({ query: account => ({ url: 'marketing/mail/domain', params: { account } }), keepUnusedDataFor: 0 }),
 		getMarketingBalance: builder.query<{ balance: MarketingBalance | null }, void>({ query: () => 'marketing/sms/balance', keepUnusedDataFor: 0 }),
 		getMarketingOpen: builder.query<{ doc: { _id: string; name: string; status: CampaignStatus; sendAt: string }[] }, void>({ query: () => 'marketing/open', keepUnusedDataFor: 0 }),
 		// On, off and removed show and hide the sidebar's section.
@@ -282,6 +304,9 @@ export const {
 	useSaveMarketingMutation,
 	useSaveMarketingSmsMutation,
 	useTestMarketingSmsMutation,
+	useSaveMarketingMailMutation,
+	useTestMarketingMailMutation,
+	useGetMarketingMailDomainQuery,
 	useGetMarketingBalanceQuery,
 	useGetMarketingOpenQuery,
 	useSwitchMarketingMutation,

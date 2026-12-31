@@ -13,8 +13,9 @@ import type { MailAccount, MailAccountInput } from '@/components/library/store/s
 
 /**
  * Connect (or edit) one of a project's email accounts (docs/messaging M-14):
- * a name for it, the sender name people see, SMTP server, port, address and
- * password. "Test connection" signs in without sending anything and shows
+ * a name for it, the sender name people see, SMTP server, port, address,
+ * password, and the login when it isn't the address (services for sending to
+ * many people: docs/marketing ES-10). "Test connection" signs in without sending anything and shows
  * the answer green or red; changing a field clears it. Saving closes the
  * dialog and the account shows in the list.
  */
@@ -23,19 +24,28 @@ const labelCss: any = { fontSize: '13px', fontWeight: '600', m: 0 };
 const hint = { fontSize: '12px', color: 'fg.muted' } as const;
 
 /** Common providers: picking one fills in the server and port. */
-const PRESETS: { value: string; label: string; host: string; port: number; note: string }[] = [
+const PRESETS: { value: string; label: string; host: string; port: number; note: string; login?: string }[] = [
 	{ value: 'gmail', label: 'Gmail / Google Workspace', host: 'smtp.gmail.com', port: 587, note: 'Use an app password (Google Account → Security → App passwords), not your normal one.' },
 	{ value: 'outlook', label: 'Outlook / Microsoft 365', host: 'smtp.office365.com', port: 587, note: 'Your admin may need to allow “Authenticated SMTP” for the mailbox.' },
 	{ value: 'zoho', label: 'Zoho Mail', host: 'smtp.zoho.com', port: 465, note: 'Accounts outside the US may use smtp.zoho.eu or smtp.zoho.in.' },
 	{ value: 'privateemail', label: 'Namecheap Private Email', host: 'mail.privateemail.com', port: 465, note: '' },
 	{ value: 'hostinger', label: 'Hostinger', host: 'smtp.hostinger.com', port: 465, note: '' },
+	// For big lists. `login`: what their username is, when it's the same for everyone.
+	{ value: 'ses', label: 'Amazon SES (big lists)', host: 'email-smtp.us-east-1.amazonaws.com', port: 587, login: '', note: 'Use the SMTP credentials you make in SES, not your AWS password. If your account is in another region, change “us-east-1” in the server.' },
+	{ value: 'brevo', label: 'Brevo (big lists)', host: 'smtp-relay.brevo.com', port: 587, login: '', note: 'The login and SMTP key are in Brevo, under SMTP & API. The SMTP key is the password.' },
+	{ value: 'sendgrid', label: 'SendGrid (big lists)', host: 'smtp.sendgrid.net', port: 587, login: 'apikey', note: 'The username is the word “apikey”. The password is an API key you make in SendGrid.' },
+	{ value: 'mailgun', label: 'Mailgun (big lists)', host: 'smtp.mailgun.org', port: 587, login: '', note: 'The SMTP login and password are on your domain’s page in Mailgun. EU accounts use smtp.eu.mailgun.org.' },
+	{ value: 'resend', label: 'Resend (big lists)', host: 'smtp.resend.com', port: 465, login: 'resend', note: 'The username is the word “resend”. The password is an API key you make in Resend.' },
 	{ value: 'other', label: 'Another server', host: '', port: 587, note: 'Your email host’s help pages list its SMTP server and port.' },
 ];
 
 const PORT_NOTE: Record<number, string> = { 465: 'secure from the start (SSL)', 587: 'secure after connecting (STARTTLS)', 2465: 'SSL', 25: 'often blocked' };
 
-const blank = (fromName: string): MailAccountInput => ({ name: '', fromName, host: '', port: 587, email: '', password: '' });
-const formOf = (a: MailAccount): MailAccountInput => ({ name: a.name, fromName: a.fromName, host: a.host, port: a.port, email: a.email, password: '' });
+const blank = (fromName: string): MailAccountInput => ({ name: '', fromName, host: '', port: 587, email: '', username: '', password: '' });
+const formOf = (a: MailAccount): MailAccountInput => ({ name: a.name, fromName: a.fromName, host: a.host, port: a.port, email: a.email, username: a.username || '', password: '' });
+
+/** SES has a server in each region, Mailgun one in Europe. */
+const presetOf = (host: string) => PRESETS.find(p => p.host === host)?.value || (/^email-smtp\..+\.amazonaws\.com$/.test(host) ? 'ses' : host === 'smtp.eu.mailgun.org' ? 'mailgun' : 'other');
 
 type Props = {
 	open: boolean;
@@ -44,23 +54,27 @@ type Props = {
 	ports: number[];
 	projectName: string;
 	onClose: () => void;
+	/** The account as saved, before the window closes. */
+	onSaved?: (account: MailAccount) => void;
 	/** Drawn as the page's own content, not in a window (a phone's "Connect"). */
 	asPage?: boolean;
 };
 
-const ConnectDialog: FC<Props> = ({ open, account, ports, projectName, onClose, asPage }) => {
+const ConnectDialog: FC<Props> = ({ open, account, ports, projectName, onClose, onSaved, asPage }) => {
 	const [add, adding] = useAddMailAccountMutation();
 	const [update, updating] = useUpdateMailAccountMutation();
 	const [test, testing] = useTestMailAccountMutation();
 	const [form, setForm] = useState<MailAccountInput>(blank(projectName));
 	const [preset, setPreset] = useState('');
+	const [ownLogin, setOwnLogin] = useState(false);
 	const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
 	const [error, setError] = useState('');
 
 	useEffect(() => {
 		if (!open) return;
 		setForm(account ? formOf(account) : blank(projectName));
-		setPreset(account ? PRESETS.find(p => p.host === account.host)?.value || 'other' : '');
+		setPreset(account ? presetOf(account.host) : '');
+		setOwnLogin(!!account?.username);
 		setResult(null);
 		setError('');
 	}, [open, account?._id]);
@@ -71,8 +85,8 @@ const ConnectDialog: FC<Props> = ({ open, account, ports, projectName, onClose, 
 		setError('');
 	};
 	const note = PRESETS.find(p => p.value === preset)?.note;
-	const filled = !!form.host && !!form.email && (!!form.password || !!account);
-	const body = { ...form, name: form.name.trim(), fromName: form.fromName.trim(), host: form.host.trim(), email: form.email.trim() };
+	const filled = !!form.host && !!form.email && (!ownLogin || !!form.username.trim()) && (!!form.password || !!account);
+	const body = { ...form, name: form.name.trim(), fromName: form.fromName.trim(), host: form.host.trim(), email: form.email.trim(), username: ownLogin ? form.username.trim() : '' };
 
 	const runTest = async () => {
 		setError('');
@@ -86,8 +100,10 @@ const ConnectDialog: FC<Props> = ({ open, account, ports, projectName, onClose, 
 	const save = async () => {
 		setError('');
 		try {
-			if (account) await update({ ...body, id: account._id }).unwrap();
-			else await add(body).unwrap();
+			const { doc } = account ? await update({ ...body, id: account._id }).unwrap() : await add(body).unwrap();
+			// A new one is the last of the list (oldest first).
+			const saved = account ? doc.find(a => a._id === account._id) : doc[doc.length - 1];
+			if (saved) onSaved?.(saved);
 			toaster.create({ type: 'success', title: account ? 'Saved.' : `Connected ${body.email}.` });
 			onClose();
 		} catch (e: any) {
@@ -139,7 +155,8 @@ const ConnectDialog: FC<Props> = ({ open, account, ports, projectName, onClose, 
 												setPreset(v);
 												const p = PRESETS.find(x => x.value === v);
 												if (p && p.value !== 'other') {
-													setForm(f => ({ ...f, host: p.host, port: p.port }));
+													setForm(f => ({ ...f, host: p.host, port: p.port, username: p.login || '' }));
+													setOwnLogin(p.login !== undefined);
 													setResult(null);
 												}
 											}}
@@ -185,8 +202,33 @@ const ConnectDialog: FC<Props> = ({ open, account, ports, projectName, onClose, 
 											placeholder='hello@yourbusiness.com'
 											onChange={e => set('email', e.target.value.trim())}
 										/>
-										<Field.HelperText {...hint}>Emails come from this address; it’s also the sign-in.</Field.HelperText>
+										<Field.HelperText {...hint}>
+											Emails come from this address{ownLogin ? '. ' : '; it’s also the sign-in. '}
+											<Box
+												as='button'
+												{...({ type: 'button' } as any)}
+												textDecoration='underline'
+												textUnderlineOffset='2px'
+												onClick={() => {
+													setOwnLogin(!ownLogin);
+													setResult(null);
+												}}>
+												{ownLogin ? 'It’s also the sign-in' : 'The sign-in is something else'}
+											</Box>
+										</Field.HelperText>
 									</Field.Root>
+									{ownLogin && (
+										<Field.Root required>
+											<Field.Label {...labelCss}>Username</Field.Label>
+											<Input
+												size='sm'
+												autoComplete='off'
+												value={form.username}
+												onChange={e => set('username', e.target.value)}
+											/>
+											<Field.HelperText {...hint}>What you sign in to the mail server with.</Field.HelperText>
+										</Field.Root>
+									)}
 									<Field.Root required={!account}>
 										<Field.Label {...labelCss}>Password</Field.Label>
 										<PasswordInput
@@ -313,6 +355,7 @@ const ConnectDialog: FC<Props> = ({ open, account, ports, projectName, onClose, 
 				<Dialog.Positioner>
 					<Dialog.Content
 						borderRadius={radius.MODAL}
+						overflow='hidden'
 						bg='bg.panel'
 						borderWidth='1px'
 						borderColor='border'>

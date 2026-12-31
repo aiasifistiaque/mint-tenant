@@ -12,16 +12,25 @@ import { useSaveMarketingMutation, useSwitchMarketingMutation } from '@/componen
 import type { MarketingView } from '@/components/library/store/services/marketingApi';
 import { hour, money } from '../_lib/format';
 import { BusinessFields, BusinessValue } from './Business';
+import MailAccount from './MailAccount';
 import { SmsConnect, SmsTest } from './SmsAccount';
 import { Choice, Note, Steps, failed, ok } from './ui';
 
 /**
- * Widgets → Marketing → Set up (backend docs/marketing/EMAIL_SMS.md E1b, ES-02): what to send, the SMS account and its
- * test, the business, then turn it on — which puts the Marketing section in the sidebar. Every step is saved as it's
- * passed, so closing it halfway loses nothing.
+ * Widgets → Marketing → Set up (backend docs/marketing/EMAIL_SMS.md E1b, ES-02, ES-10): what to send, the SMS account
+ * and the email account with their tests, the business, then turn it on — which puts the Marketing section in the
+ * sidebar. The steps of a channel not chosen are left out. Every step is saved as it's passed, so closing it halfway
+ * loses nothing.
  */
 
-const STEPS = ['What you send', 'SMS account', 'Your business', 'Turn on'];
+type StepId = 'what' | 'sms' | 'email' | 'business' | 'on';
+const STEP: Record<StepId, { name: string; guide: string }> = {
+	what: { name: 'What you send', guide: 'marketing-setup' },
+	sms: { name: 'SMS account', guide: 'marketing-bulksmsbd' },
+	email: { name: 'Email account', guide: 'marketing-email-account' },
+	business: { name: 'Your business', guide: 'marketing-business' },
+	on: { name: 'Turn on', guide: 'marketing-turn-on' },
+};
 
 const Line: FC<{ name: string; children: React.ReactNode; onEdit: () => void }> = ({ name, children, onEdit }) => (
 	<Flex justify='space-between' gap={4} py={3} borderBottomWidth='1px' borderColor='border.muted' align='flex-start'>
@@ -41,7 +50,8 @@ const Line: FC<{ name: string; children: React.ReactNode; onEdit: () => void }> 
 
 const SetupWizard: FC<{ open: boolean; onClose: () => void; view: MarketingView }> = ({ open, onClose, view }) => {
 	const router = useRouter();
-	const [step, setStep] = useState(0);
+	const [id, setId] = useState<StepId>('what');
+	const [channels, setChannels] = useState(view.channels);
 	const [value, setValue] = useState<BusinessValue>({ business: view.business, rules: view.rules });
 	const [save, saving] = useSaveMarketingMutation();
 	const [turn, turning] = useSwitchMarketingMutation();
@@ -50,14 +60,19 @@ const SetupWizard: FC<{ open: boolean; onClose: () => void; view: MarketingView 
 	useEffect(() => {
 		if (!open) return;
 		setValue({ business: view.business, rules: view.rules });
-		setStep(view.status === 'none' ? 0 : view.problems[0]?.step === 'sms' ? 1 : view.problems[0]?.step === 'business' ? 2 : view.sms ? 3 : 0);
+		setChannels(view.channels);
+		setId(view.status === 'none' ? 'what' : view.problems[0]?.step || (view.sms || view.mail ? 'on' : 'what'));
 	}, [open]);
+
+	const steps: StepId[] = ['what', ...(channels.sms ? ['sms' as const] : []), ...(channels.email ? ['email' as const] : []), 'business', 'on'];
+	const step = Math.max(0, steps.indexOf(id));
+	const sends = [channels.sms && 'SMS', channels.email && 'Email'].filter(Boolean).join(' and ');
 
 	const next = async () => {
 		try {
-			if (step === 0) await save({ channels: { sms: true, email: false } }).unwrap();
-			if (step === 2) await save({ business: { name: value.business.name, address: value.business.address, timeZone: value.business.timeZone }, rules: value.rules }).unwrap();
-			setStep(step + 1);
+			if (id === 'what') await save({ channels }).unwrap();
+			if (id === 'business') await save({ business: { name: value.business.name, address: value.business.address, timeZone: value.business.timeZone }, rules: value.rules }).unwrap();
+			setId(steps[step + 1]);
 		} catch (e) {
 			failed(e);
 		}
@@ -72,46 +87,48 @@ const SetupWizard: FC<{ open: boolean; onClose: () => void; view: MarketingView 
 			failed(e);
 		}
 	};
-	const stuck = step === 1 && !view.sms?.tested;
+	const stuck = id === 'what' && !sends ? 'Choose what you want to send' : id === 'sms' && !view.sms?.tested ? 'Send yourself a test SMS first' : id === 'email' && !view.mail?.tested ? (view.mail ? 'Send yourself a test email first' : 'Choose an email account first') : '';
 
 	return (
 		<Dialog isOpen={open} onClose={onClose} size='lg' forceModal>
-			<DialogHeader divider icon={<Megaphone size={17} strokeWidth={1.75} />} description='SMS campaigns, contacts and a marketing dashboard. About five minutes.'>
+			<DialogHeader divider icon={<Megaphone size={17} strokeWidth={1.75} />} description={`${view.emailReady ? 'SMS and email' : 'SMS'} campaigns, contacts and a marketing dashboard. About five minutes.`}>
 				Set up Marketing
 			</DialogHeader>
 			<DialogCloseButton />
 			<DialogBody>
 				<Flex justify='space-between' align='center' gap={3} mb={5} wrap='wrap'>
-					<Steps steps={STEPS} step={step} />
-					<GuideLink section={['marketing-setup', 'marketing-bulksmsbd', 'marketing-business', 'marketing-turn-on'][step]} />
+					<Steps steps={steps.map(s => STEP[s].name)} step={step} />
+					<GuideLink section={STEP[id].guide} />
 				</Flex>
 
-				{step === 0 && (
+				{id === 'what' && (
 					<Flex direction='column' gap={2}>
 						<Text fontSize='14px' fontWeight='600' mb={1}>
 							What do you want to send?
 						</Text>
-						<Choice role='checkbox' on onPick={() => null} icon={<MessageSquareText size={18} strokeWidth={1.75} />} title='SMS' text='Text messages to your customers’ phones, now or at a time you pick.' />
+						<Choice role='checkbox' on={channels.sms} onPick={() => view.emailReady && setChannels({ ...channels, sms: !channels.sms })} icon={<MessageSquareText size={18} strokeWidth={1.75} />} title='SMS' text='Text messages to your customers’ phones, now or at a time you pick.' />
 						<Choice
 							role='checkbox'
-							on={false}
-							disabled
-							onPick={() => null}
+							on={channels.email}
+							disabled={!view.emailReady}
+							onPick={() => setChannels({ ...channels, email: !channels.email })}
 							icon={<Mail size={18} strokeWidth={1.75} />}
 							title={
 								<Flex align='center' gap={2}>
 									Email
-									<Badge size='xs' variant='outline'>
-										Coming
-									</Badge>
+									{!view.emailReady && (
+										<Badge size='xs' variant='outline'>
+											Coming
+										</Badge>
+									)}
 								</Flex>
 							}
-							text='Newsletters and offers from your own email account, with a designer. You’ll be able to add it here later.'
+							text={`Newsletters and offers from your own email account, with a designer.${view.emailReady ? '' : ' You’ll be able to add it here later.'}`}
 						/>
 					</Flex>
 				)}
 
-				{step === 1 && (
+				{id === 'sms' && (
 					<Flex direction='column' gap={6}>
 						<SmsConnect view={view} />
 						{view.sms && !view.sms.balance?.error && (
@@ -122,9 +139,11 @@ const SetupWizard: FC<{ open: boolean; onClose: () => void; view: MarketingView 
 					</Flex>
 				)}
 
-				{step === 2 && <BusinessFields value={value} onChange={setValue} />}
+				{id === 'email' && <MailAccount view={view} />}
 
-				{step === 3 && (
+				{id === 'business' && <BusinessFields value={value} onChange={setValue} />}
+
+				{id === 'on' && (
 					<Box>
 						<Text fontSize='14px' fontWeight='600'>
 							Ready to turn on
@@ -132,17 +151,24 @@ const SetupWizard: FC<{ open: boolean; onClose: () => void; view: MarketingView 
 						<Text fontSize='13px' color='fg.muted' mb={2}>
 							Nothing is sent until you send a campaign.
 						</Text>
-						<Line name='You send' onEdit={() => setStep(0)}>
-							SMS
+						<Line name='You send' onEdit={() => setId('what')}>
+							{sends}
 						</Line>
-						<Line name='Through' onEdit={() => setStep(1)}>
-							{view.sms ? `${view.sms.name}, from ${view.sms.keys?.senderId?.value || 'your sender ID'}` : 'Not connected yet'}
-							{view.sms?.balance?.amount !== null && view.sms?.balance?.amount !== undefined ? `. Balance ${money(view.sms.balance.amount, view.sms.currency)}` : ''}
-						</Line>
-						<Line name='Your business' onEdit={() => setStep(2)}>
+						{channels.sms && (
+							<Line name='SMS go through' onEdit={() => setId('sms')}>
+								{view.sms ? `${view.sms.name}, from ${view.sms.keys?.senderId?.value || 'your sender ID'}` : 'Not connected yet'}
+								{view.sms?.balance?.amount !== null && view.sms?.balance?.amount !== undefined ? `. Balance ${money(view.sms.balance.amount, view.sms.currency)}` : ''}
+							</Line>
+						)}
+						{channels.email && (
+							<Line name='Emails come from' onEdit={() => setId('email')}>
+								{view.mail ? `${view.mail.fromName || view.business.name}, ${view.mail.email}` : 'Not chosen yet'}
+							</Line>
+						)}
+						<Line name='Your business' onEdit={() => setId('business')}>
 							{view.business.name}
 						</Line>
-						<Line name='Sending hours' onEdit={() => setStep(2)}>
+						<Line name='Sending hours' onEdit={() => setId('business')}>
 							{hour(view.rules.from)} to {view.rules.to === 24 ? 'midnight' : hour(view.rules.to)}, {view.business.timeZone.replace(/_/g, ' ')} time
 						</Line>
 						{view.contacts > 0 && (
@@ -160,12 +186,12 @@ const SetupWizard: FC<{ open: boolean; onClose: () => void; view: MarketingView 
 			</DialogBody>
 			<DialogFooter>
 				{step > 0 && (
-					<Button {...(styles.MODAL_BUTTON as any)} variant='outline' onClick={() => setStep(step - 1)}>
+					<Button {...(styles.MODAL_BUTTON as any)} variant='outline' onClick={() => setId(steps[step - 1])}>
 						Back
 					</Button>
 				)}
-				{step < 3 ? (
-					<Button {...(styles.MODAL_BUTTON as any)} loading={saving.isLoading} disabled={stuck} title={stuck ? 'Send yourself a test SMS first' : undefined} onClick={next}>
+				{id !== 'on' ? (
+					<Button {...(styles.MODAL_BUTTON as any)} loading={saving.isLoading} disabled={!!stuck} title={stuck || undefined} onClick={next}>
 						Next
 					</Button>
 				) : (

@@ -4,7 +4,7 @@ import { FC, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Badge, Box, Button, Flex, IconButton, Input, Menu, Portal, Skeleton, Table, Text } from '@chakra-ui/react';
 import { Ellipsis, Mail, Plus } from 'lucide-react';
-import { Layout, PromptDialog, useIsMobile } from '@/components/library';
+import { Dialog, DialogBody, DialogCloseButton, DialogHeader, Layout, PromptDialog, useIsMobile } from '@/components/library';
 import { projectHref } from '@/components/library/config/lib/constants/panel';
 import { Dropdown, EmptyState, Panel } from '@/components/library/cl';
 import { useWorkspace } from '@/components/library/tenant';
@@ -12,6 +12,7 @@ import GuideLink from '@/components/library/tenant/GuideLink';
 import { toaster } from '@/components/ui/toaster';
 import {
 	useGetMailAccountsQuery,
+	useGetMailDomainQuery,
 	useRemoveMailAccountMutation,
 	useSendMailAccountTestMutation,
 	useSetDefaultMailAccountMutation,
@@ -19,6 +20,7 @@ import {
 import type { MailAccount, MailLogEntry } from '@/components/library/store/services/tenantApi';
 import ConnectDialog from './_components/ConnectDialog';
 import Designs from './_components/Designs';
+import DomainReady from './_components/DomainReady';
 import { EmailRowActions } from '@/app/automations/_components/SentEmailDialog';
 
 /**
@@ -42,10 +44,11 @@ const statusOf = (a: MailAccount) => {
 	return { color: 'gray', label: 'Not checked', detail: '' };
 };
 
-const AccountRow: FC<{ account: MailAccount; onEdit: () => void; onSendTest: () => void; onRemove: () => void; onDefault: () => void }> = ({
+const AccountRow: FC<{ account: MailAccount; onEdit: () => void; onSendTest: () => void; onDomain: () => void; onRemove: () => void; onDefault: () => void }> = ({
 	account: a,
 	onEdit,
 	onSendTest,
+	onDomain,
 	onRemove,
 	onDefault,
 }) => {
@@ -154,6 +157,11 @@ const AccountRow: FC<{ account: MailAccount; onEdit: () => void; onSendTest: () 
 								onClick={onSendTest}>
 								Send a test email
 							</Menu.Item>
+							<Menu.Item
+								value='domain'
+								onClick={onDomain}>
+								Will it reach the inbox?
+							</Menu.Item>
 							<Menu.Separator />
 							<Menu.Item
 								value='remove'
@@ -166,6 +174,38 @@ const AccountRow: FC<{ account: MailAccount; onEdit: () => void; onSendTest: () 
 				</Portal>
 			</Menu.Root>
 		</Flex>
+	);
+};
+
+/** What Gmail, Yahoo and Outlook ask of the address's domain (docs/marketing ES-10). */
+const DomainDialog: FC<{ account: MailAccount | null; onClose: () => void }> = ({ account, onClose }) => {
+	const { data, isFetching, isError, refetch } = useGetMailDomainQuery(account?._id || '', { skip: !account });
+	return (
+		<Dialog
+			isOpen={!!account}
+			onClose={onClose}
+			size='lg'
+			forceModal>
+			<DialogHeader
+				divider
+				description={`What mail services check before they trust emails from ${account?.email || 'this address'}.`}>
+				Will it reach the inbox?
+			</DialogHeader>
+			<DialogCloseButton />
+			<DialogBody>
+				<Box mb={4}>
+					<GuideLink section='email-domain' />
+				</Box>
+				{account && (
+					<DomainReady
+						data={data}
+						busy={isFetching}
+						error={isError}
+						onAgain={refetch}
+					/>
+				)}
+			</DialogBody>
+		</Dialog>
 	);
 };
 
@@ -184,6 +224,7 @@ const Accounts: FC<{ accounts: MailAccount[]; ports: number[]; fallback: string 
 	const [removingOne, setRemovingOne] = useState<MailAccount | null>(null);
 	const [testing, setTesting] = useState<MailAccount | null>(null);
 	const [to, setTo] = useState('');
+	const [domainOf, setDomainOf] = useState<MailAccount | null>(null);
 	const defaultAccount = accounts.find(a => a.isDefault);
 	const router = useRouter();
 	const isMobile = useIsMobile();
@@ -290,6 +331,7 @@ const Accounts: FC<{ accounts: MailAccount[]; ports: number[]; fallback: string 
 									setTo('');
 									setTesting(a);
 								}}
+								onDomain={() => setDomainOf(a)}
 								onRemove={() => setRemovingOne(a)}
 							/>
 						))}
@@ -303,6 +345,10 @@ const Accounts: FC<{ accounts: MailAccount[]; ports: number[]; fallback: string 
 				ports={ports}
 				projectName={projectName}
 				onClose={() => setConnect(null)}
+			/>
+			<DomainDialog
+				account={domainOf}
+				onClose={() => setDomainOf(null)}
 			/>
 
 			<PromptDialog
