@@ -26,7 +26,7 @@ const Fact: FC<{ name: string; children: ReactNode }> = ({ name, children }) => 
 	</Box>
 );
 
-const HOW: Record<string, string> = { form: 'with the sign-up form', confirm: 'with the button in the email', api: 'by your own server', typed: 'set by hand', import: 'from an imported list', page: 'from a page', link: 'with the link in a message', inbox: 'with the button in their inbox', server: 'their mail server said so' };
+const HOW: Record<string, string> = { form: 'with the sign-up form', confirm: 'with the button in the email', api: 'by your own server', typed: 'set by hand', import: 'from an imported list', page: 'from a page', link: 'with the link in a message', reply: 'by answering STOP', inbox: 'with the button in their inbox', server: 'their mail server said so' };
 const from = (c: MarketingContact) => (c.source.how === 'import' ? `Imported${c.source.file ? ` from ${c.source.file}` : ''}` : c.source.how === 'form' ? 'Signed up on your website' : c.source.how === 'api' ? 'Added by your own server' : c.source.how === 'page' ? `From the page ${c.source.title || c.source.route || ''}` : 'Added by hand');
 
 const Contact: FC<{ view: MarketingView; id: string }> = ({ view, id }) => {

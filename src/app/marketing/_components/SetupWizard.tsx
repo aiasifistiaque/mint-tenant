@@ -10,10 +10,10 @@ import { projectHref } from '@/components/library/config/lib/constants/panel';
 import GuideLink from '@/components/library/tenant/GuideLink';
 import { useSaveMarketingMutation, useSwitchMarketingMutation } from '@/components/library/store/services/marketingApi';
 import type { MarketingView } from '@/components/library/store/services/marketingApi';
-import { hour, money } from '../_lib/format';
+import { hour, listOf, money } from '../_lib/format';
 import { BusinessFields, BusinessValue } from './Business';
 import MailAccount from './MailAccount';
-import { SmsConnect, SmsTest } from './SmsAccount';
+import SmsAccounts, { allTested, inUse } from './SmsAccount';
 import { Choice, Note, Steps, failed, ok } from './ui';
 
 /**
@@ -26,7 +26,7 @@ import { Choice, Note, Steps, failed, ok } from './ui';
 type StepId = 'what' | 'sms' | 'email' | 'business' | 'on';
 const STEP: Record<StepId, { name: string; guide: string }> = {
 	what: { name: 'What you send', guide: 'marketing-setup' },
-	sms: { name: 'SMS account', guide: 'marketing-bulksmsbd' },
+	sms: { name: 'SMS account', guide: 'marketing-sms-account' },
 	email: { name: 'Email account', guide: 'marketing-email-account' },
 	business: { name: 'Your business', guide: 'marketing-business' },
 	on: { name: 'Turn on', guide: 'marketing-turn-on' },
@@ -61,7 +61,7 @@ const SetupWizard: FC<{ open: boolean; onClose: () => void; view: MarketingView 
 		if (!open) return;
 		setValue({ business: view.business, rules: view.rules });
 		setChannels(view.channels);
-		setId(view.status === 'none' ? 'what' : view.problems[0]?.step || (view.sms || view.mail ? 'on' : 'what'));
+		setId(view.status === 'none' ? 'what' : view.problems[0]?.step || (inUse(view).length || view.mail ? 'on' : 'what'));
 	}, [open]);
 
 	const steps: StepId[] = ['what', ...(channels.sms ? ['sms' as const] : []), ...(channels.email ? ['email' as const] : []), 'business', 'on'];
@@ -87,7 +87,7 @@ const SetupWizard: FC<{ open: boolean; onClose: () => void; view: MarketingView 
 			failed(e);
 		}
 	};
-	const stuck = id === 'what' && !sends ? 'Choose what you want to send' : id === 'sms' && !view.sms?.tested ? 'Send yourself a test SMS first' : id === 'email' && !view.mail?.tested ? (view.mail ? 'Send yourself a test email first' : 'Choose an email account first') : '';
+	const stuck = id === 'what' && !sends ? 'Choose what you want to send' : id === 'sms' && !allTested(view) ? (inUse(view).length ? 'Send yourself a test SMS first' : 'Connect a gateway first') : id === 'email' && !view.mail?.tested ? (view.mail ? 'Send yourself a test email first' : 'Choose an email account first') : '';
 
 	return (
 		<Dialog isOpen={open} onClose={onClose} size='lg' forceModal>
@@ -118,16 +118,7 @@ const SetupWizard: FC<{ open: boolean; onClose: () => void; view: MarketingView 
 					</Flex>
 				)}
 
-				{id === 'sms' && (
-					<Flex direction='column' gap={6}>
-						<SmsConnect view={view} />
-						{view.sms && !view.sms.balance?.error && (
-							<Box borderTopWidth='1px' borderColor='border.muted' pt={5}>
-								<SmsTest view={view} />
-							</Box>
-						)}
-					</Flex>
-				)}
+				{id === 'sms' && <SmsAccounts view={view} />}
 
 				{id === 'email' && <MailAccount view={view} />}
 
@@ -146,8 +137,14 @@ const SetupWizard: FC<{ open: boolean; onClose: () => void; view: MarketingView 
 						</Line>
 						{channels.sms && (
 							<Line name='SMS go through' onEdit={() => setId('sms')}>
-								{view.sms ? `${view.sms.name}, from ${view.sms.keys?.senderId?.value || 'your sender ID'}` : 'Not connected yet'}
-								{view.sms?.balance?.amount !== null && view.sms?.balance?.amount !== undefined ? `. Balance ${money(view.sms.balance.amount, view.sms.currency)}` : ''}
+								{inUse(view).length
+									? inUse(view).map(a => (
+											<Text key={a.gateway}>
+												{a.name}, from {a.sender?.show || 'your sender'}, to {listOf(view.sending.filter(s => s.gateway === a.gateway).map(s => s.name))}
+												{typeof a.balance?.amount === 'number' ? `. Balance ${money(a.balance.amount, a.currency)}` : ''}
+											</Text>
+										))
+									: 'Not connected yet'}
 							</Line>
 						)}
 						{channels.email && (

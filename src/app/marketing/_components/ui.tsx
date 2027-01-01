@@ -224,6 +224,9 @@ export const PERSON: Record<RecipientState, { label: string; color: string }> = 
 	skipped: { label: 'Left out', color: 'gray' },
 };
 
+/** What the gateway said afterwards, where it does. */
+export const DELIVERY = { delivered: { label: 'Delivered', color: 'green' }, undelivered: { label: 'Not delivered', color: 'red' } } as const;
+
 export const CAN: Record<'yes' | 'off' | 'none', { label: string; color: string }> = {
 	yes: { label: 'Gets SMS', color: 'green' },
 	off: { label: 'Stopped', color: 'red' },

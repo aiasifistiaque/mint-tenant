@@ -7,9 +7,10 @@ import { Panel } from '@/components/library/cl';
 import GuideLink from '@/components/library/tenant/GuideLink';
 import { useGetMarketingQuery, useSwitchMarketingMutation } from '@/components/library/store/services/marketingApi';
 import SetupWizard from '@/app/marketing/_components/SetupWizard';
+import { inUse } from '@/app/marketing/_components/SmsAccount';
 import TurnOff, { OffAction } from '@/app/marketing/_components/TurnOff';
 import { LinkButton, failed, ok } from '@/app/marketing/_components/ui';
-import { plural } from '@/app/marketing/_lib/format';
+import { listOf, plural } from '@/app/marketing/_lib/format';
 
 /**
  * Marketing on the Widgets screen (backend docs/marketing/EMAIL_SMS.md E1, ES-02): the one widget that's for the team,
@@ -91,7 +92,7 @@ const MarketingCard: FC<{ open?: boolean; onOpened?: () => void }> = ({ open, on
 				}>
 				<Text fontSize='13px' color='fg.muted' lineHeight='1.6'>
 					{status === 'on'
-						? [`${plural(view.contacts, 'contact')}.`, view.channels.sms && `SMS go out through ${view.sms?.name || 'your gateway'}.`, view.channels.email && `Emails come from ${view.mail?.email || 'your email account'}.`].filter(Boolean).join(' ')
+						? [`${plural(view.contacts, 'contact')}.`, view.channels.sms && `SMS go out through ${listOf(inUse(view).map(a => a.name)) || 'your gateway'}.`, view.channels.email && `Emails come from ${view.mail?.email || 'your email account'}.`].filter(Boolean).join(' ')
 						: status === 'off'
 							? 'Everything is kept. Turn it on and the Marketing section is back in the sidebar.'
 							: 'Send SMS and emails to your customers, now or at a time you pick. Keep contacts in groups, see everything on a calendar, and see who opened your links.'}

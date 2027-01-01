@@ -24,22 +24,37 @@ export type MarketingGateway = {
 	price: { from: number; to: number; currency: string; note: string };
 	links: { signUp: string; help?: string };
 	fields: { key: string; label: string; secret: boolean; helper: string; placeholder?: string }[];
+	/** Its section in the guide. */
+	guide: string;
+	/** It says whether each SMS arrived. */
+	reports: boolean;
 };
 
 export type MarketingBalance = { amount: number | null; error: string; at?: string; currency?: string };
+export type SmsBalance = MarketingBalance & { gateway: string; name: string };
 
-export type MarketingSms = {
+/** An account SMS go through. The sender, keys, test and balance only for those who may write or set up. */
+export type SmsAccount = {
+	gateway: string;
 	name: string;
+	countries: string[];
 	tested: boolean;
-	price: number;
 	currency: string;
-	/** Only for those who may write or set up. */
-	gateway?: string;
-	countries?: string[];
+	reports: boolean;
+	sender?: { kind: 'number' | 'name' | 'service'; show: string } | null;
 	keys?: Record<string, { set: boolean; value?: string }>;
 	test?: { ok: boolean; message: string; at: string; to: string } | null;
 	balance?: MarketingBalance | null;
+	/** Whether people's answers (STOP) come to Mint; null where they can't answer. */
+	replies?: { state: 'on' | 'taken' | 'off'; message: string; url: string } | null;
 };
+
+/** How people stop: a link in the SMS, answering STOP, or no line at all. */
+export type SmsStop = 'link' | 'reply' | 'none';
+/** A country it sends to, and the gateway that does it. `hours`: when SMS may arrive there, if it's limited. */
+export type SmsCountry = { code: string; name: string; gateway: string; price: number; currency: string; stop: SmsStop; links: boolean; saysWho: boolean; hours: string };
+/** What a country asks for, read before it's added. */
+export type SmsCountryRules = { code: string; name: string; hours: string; before: string[]; dear: string; page: string };
 
 export type MailLimits = { perHour: number; perDay: number; own: boolean; usual: { perHour: number; perDay: number } };
 /** One of the project's email accounts, as set-up offers it. */
@@ -59,7 +74,8 @@ export type MarketingView = {
 	details: MarketingDetail[];
 	country: { code: string; name: string; dialCode: string };
 	gateways: MarketingGateway[];
-	sms: MarketingSms | null;
+	smsAccounts: SmsAccount[];
+	sending: SmsCountry[];
 	mail: MarketingMail | null;
 	/** For those who set it up. */
 	mailAccounts?: MarketingMailChoice[];
@@ -116,6 +132,8 @@ export type Channel = 'sms' | 'email';
 export type CampaignStatus = 'draft' | 'scheduled' | 'sending' | 'paused' | 'sent' | 'stopped';
 export type RecipientState = 'pending' | 'sending' | 'sent' | 'failed' | 'unsure' | 'skipped';
 
+export type Money = { currency: string; amount: number };
+
 export type Campaign = {
 	_id: string;
 	channel: Channel;
@@ -137,11 +155,13 @@ export type Campaign = {
 	finishedAt: string | null;
 	reason: string;
 	waiting: string | null;
-	counts: { people: number; sent: number; failed: number; unsure: number; skipped: number; parts: number; opened: number; clicked: number; clicks: number; stopped: number };
-	estimate: { people: number; parts: number; cost: number; endsAt: string } | null;
-	price: number;
+	counts: { people: number; sent: number; failed: number; unsure: number; skipped: number; parts: number; opened: number; clicked: number; clicks: number; stopped: number; delivered: number; undelivered: number };
+	estimate: { people: number; parts: number; cost: number; costs?: Money[]; endsAt: string } | null;
+	/** What it has cost: a sum for each currency. */
+	costs: Money[];
 	currency: string;
-	cost: number;
+	/** Whether its gateways say what arrived: for everyone, some, or nobody. */
+	reports: 'all' | 'some' | 'none';
 	askedBy: string;
 	createdByName: string;
 	scheduledBy: string;
@@ -149,17 +169,23 @@ export type Campaign = {
 	updatedAt: string;
 };
 
-export type CampaignReport = Campaign & { links: { url: string; clicks: number; people: number }[]; reasons: { state: RecipientState; reason: string; people: number }[] };
+export type CampaignReport = Campaign & { links: { url: string; clicks: number; people: number }[]; reasons: { state: RecipientState | 'undelivered'; reason: string; people: number }[] };
 /** One that's still written, with the design of its email. */
 export type CampaignDraft = Campaign & { design?: EmailDoc | null };
 export type CampaignInput = Partial<Pick<Campaign, 'name' | 'text' | 'everyone' | 'groups' | 'exclude' | 'skipRecent' | 'at' | 'subject' | 'preview' | 'rev'>> & { channel?: Channel; design?: EmailDoc; copyOf?: string };
 
-export type Who = { total: number; reach: number; nophone: number; noemail: number; off: number; none: number; abroad: number; bounced: number; recent: number };
+export type Who = { total: number; reach: number; nophone: number; noemail: number; off: number; none: number; abroad: number; bounced: number; recent: number; /** An SMS with a web link can't go to their country. */ links: number };
 
 export type CampaignCheck = {
 	who: Who;
 	/** One of the two, by what the campaign is. */
-	sms?: { parts: number; most: number; over: number; price: number; cost: number; currency: string; balance: MarketingBalance | null; enough: boolean | null };
+	sms?: {
+		parts: number;
+		most: number;
+		over: number;
+		accounts: { gateway: string; name: string; parts: number; cost: number; currency: string; balance: MarketingBalance; enough: boolean | null }[];
+		countries: { code: string; name: string; gateway: string; people: number; parts: number; price: number; currency: string; cost: number; stop: SmsStop; opensAt: string | null }[];
+	};
 	mail?: { from: { name: string; address: string } | null; pace: { perHour: number; perDay: number } | null; advice: EmailCheck[]; links: number };
 	when: { now: boolean; sendAt: string; moved: boolean; hours: string; endsAt: string; timeZone: string };
 	typeNumber: boolean;
@@ -167,16 +193,15 @@ export type CampaignCheck = {
 	notes: string[];
 };
 
-export type CampaignPerson = { _id: string; contact: string; name: string; phone?: string; email?: string; state: RecipientState; reason: string; at: string | null; opened?: boolean; clicked: boolean; stopped: boolean };
+export type CampaignPerson = { _id: string; contact: string; name: string; phone?: string; email?: string; state: RecipientState; reason: string; delivery?: 'delivered' | 'undelivered'; at: string | null; opened?: boolean; clicked: boolean; stopped: boolean };
 export type CalendarEntry = { _id: string; channel: Channel; name: string; status: CampaignStatus; at: string; people: number };
 export type SavedMessage = { _id: string; name: string; text: string; updatedAt: string };
 
-type Totals = Record<'messages' | 'parts' | 'cost' | 'failed' | 'unsure' | 'clicked' | 'clicks' | 'stopped' | 'added' | 'tests' | 'emails' | 'mailFailed' | 'mailUnsure' | 'opened' | 'mailClicked' | 'mailClicks' | 'unsubscribed', number>;
+type Totals = { costs: Money[] } & Record<'messages' | 'parts' | 'delivered' | 'undelivered' | 'failed' | 'unsure' | 'clicked' | 'clicks' | 'stopped' | 'added' | 'tests' | 'emails' | 'mailFailed' | 'mailUnsure' | 'opened' | 'mailClicked' | 'mailClicks' | 'unsubscribed', number>;
 
 export type MarketingDashboard = {
 	days: number;
 	timeZone: string;
-	currency: string;
 	channels: { sms: boolean; email: boolean };
 	/** People who can get an SMS, and an email. */
 	reach: number;
@@ -185,7 +210,7 @@ export type MarketingDashboard = {
 	now: Totals;
 	before: Totals;
 	series: { day: string; messages: number; clicked: number; emails: number; opened: number; mailClicked: number }[];
-	balance: MarketingBalance | null;
+	balances: SmsBalance[];
 	attention: { kind: string; text: string; href: string; action: string }[];
 	open: Campaign[];
 	last: Campaign[];
@@ -215,15 +240,17 @@ type EmailParts = { doc: EmailDoc; subject: string; preview: string };
 export const marketingApi = mainApi.enhanceEndpoints({ addTagTypes: [...TAGS] }).injectEndpoints({
 	endpoints: builder => ({
 		getMarketing: builder.query<MarketingView, void>({ query: () => 'marketing', providesTags: ['marketing'] as any }),
-		saveMarketing: builder.mutation<MarketingView, { channels?: { sms?: boolean; email?: boolean }; business?: Partial<MarketingView['business']>; rules?: Partial<MarketingRules> }>({
+		saveMarketing: builder.mutation<MarketingView, { channels?: { sms?: boolean; email?: boolean }; business?: Partial<MarketingView['business']>; rules?: Partial<MarketingRules>; home?: string }>({
 			query: body => ({ url: 'marketing', method: 'PUT', body }),
 			invalidatesTags: ['marketing', ...CAMPAIGN],
 		}),
-		saveMarketingSms: builder.mutation<MarketingView, { country: string; gateway: string; keys: Record<string, string>; price?: number | string }>({
+		saveMarketingSms: builder.mutation<MarketingView, { gateway: string; countries: string[]; keys?: Record<string, string>; prices?: Record<string, number | string>; takeReplies?: boolean }>({
 			query: body => ({ url: 'marketing/sms', method: 'PUT', body }),
 			invalidatesTags: ['marketing', ...CAMPAIGN],
 		}),
-		testMarketingSms: builder.mutation<{ ok: boolean; message: string; view: MarketingView }, { to: string }>({
+		removeMarketingSms: builder.mutation<MarketingView, string>({ query: gateway => ({ url: `marketing/sms/${gateway}`, method: 'DELETE' }), invalidatesTags: ['marketing', ...CAMPAIGN] as any }),
+		getSmsCountry: builder.query<SmsCountryRules, string>({ query: code => `marketing/sms/country/${code}` }),
+		testMarketingSms: builder.mutation<{ ok: boolean; message: string; view: MarketingView }, { to: string; gateway: string }>({
 			query: body => ({ url: 'marketing/sms/test', method: 'POST', body }),
 			invalidatesTags: ['marketing', ...CAMPAIGN],
 		}),
@@ -236,7 +263,7 @@ export const marketingApi = mainApi.enhanceEndpoints({ addTagTypes: [...TAGS] })
 			invalidatesTags: ['marketing', 'tenant-mail-accounts' as any, ...CAMPAIGN],
 		}),
 		getMarketingMailDomain: builder.query<MailDomain, string>({ query: account => ({ url: 'marketing/mail/domain', params: { account } }), keepUnusedDataFor: 0 }),
-		getMarketingBalance: builder.query<{ balance: MarketingBalance | null }, void>({ query: () => 'marketing/sms/balance', keepUnusedDataFor: 0 }),
+		getMarketingBalance: builder.query<{ balances: SmsBalance[] }, void>({ query: () => 'marketing/sms/balance', keepUnusedDataFor: 0 }),
 		getMarketingOpen: builder.query<{ doc: { _id: string; name: string; status: CampaignStatus; sendAt: string }[] }, void>({ query: () => 'marketing/open', keepUnusedDataFor: 0 }),
 		// On, off and removed show and hide the sidebar's section.
 		switchMarketing: builder.mutation<MarketingView, 'on' | 'off' | 'remove'>({
@@ -356,6 +383,8 @@ export const {
 	useGetMarketingQuery,
 	useSaveMarketingMutation,
 	useSaveMarketingSmsMutation,
+	useRemoveMarketingSmsMutation,
+	useGetSmsCountryQuery,
 	useTestMarketingSmsMutation,
 	useSaveMarketingMailMutation,
 	useTestMarketingMailMutation,

@@ -5,7 +5,14 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} $
 export const people = (n: number) => plural(n, 'person', 'people');
 
 const SIGNS: Record<string, string> = { BDT: '৳', USD: '$', INR: '₹', GBP: '£', EUR: '€' };
+export const sign = (currency = '') => SIGNS[currency] || currency;
 export const money = (n: number, currency = '') => `${SIGNS[currency] || (currency ? `${currency} ` : '')}${(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2, minimumFractionDigits: Number.isInteger(n) ? 0 : 2 })}`;
+
+/** '৳120 and $3.40': sums in two currencies don't add up. */
+export const moneys = (list: { currency: string; amount: number }[] = []) => listOf(list.map(m => money(m.amount, m.currency))) || money(0);
+
+/** 'India, Nepal and Sri Lanka'. */
+export const listOf = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] || '');
 
 export const share = (part: number, of: number) => (of ? `${Math.round((part / of) * 1000) / 10}%` : '0%');
 

@@ -42,7 +42,7 @@ export const BusinessFields: FC<{ value: BusinessValue; onChange: (v: BusinessVa
 					</Text>
 					<Dropdown size='sm' searchable={false} value={String(rules.to)} onChange={v => setRules({ to: Number(v) })} items={HOURS.filter(h => Number(h.value) > rules.from)} />
 				</Flex>
-				<Text {...help}>So nobody gets an SMS at night. An SMS due outside these hours waits for the next morning. Emails go out at any hour: they wait in the inbox.</Text>
+				<Text {...help}>So nobody gets an SMS at night. An SMS due outside these hours waits for the next morning. In another country, the hours count by the clock there. Emails go out at any hour: they wait in the inbox.</Text>
 			</Box>
 			<Flex justify='space-between' align='flex-start' gap={4}>
 				<Box>
@@ -76,7 +76,7 @@ export const LimitFields: FC<{ rules: MarketingRules; linkBase: string; onChange
 			</Text>
 			<Input id='m-stop' size='sm' value={rules.stopWord} maxLength={20} onChange={e => onChange({ ...rules, stopWord: e.target.value })} />
 			<Text {...help}>
-				Every SMS ends with “{rules.stopWord.trim() || 'Stop'}: {linkBase}/…”. A Bangla word makes every SMS count as a Bangla one, 70 characters instead of 160.
+				An SMS ends with “{rules.stopWord.trim() || 'Stop'}: {linkBase}/…”, except where people answer STOP instead, as in the US. A Bangla word makes every SMS count as a Bangla one, 70 characters instead of 160.
 			</Text>
 		</Box>
 	</Grid>

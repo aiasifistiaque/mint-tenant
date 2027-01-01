@@ -20,7 +20,7 @@ import {
 	useWhoGetsCampaignQuery,
 } from '@/components/library/store/services/marketingApi';
 import type { Campaign, Channel, MarketingView, Who } from '@/components/library/store/services/marketingApi';
-import { addDays, dayOf, errorText, fromLocal, hour, money, nextOpen, num, people, plural, toLocal, when } from '../_lib/format';
+import { addDays, dayOf, errorText, fromLocal, hour, listOf, money, moneys, nextOpen, num, people, plural, toLocal, when } from '../_lib/format';
 import { Check } from '../_email/Preview';
 import SeeEmail from '../_email/SeeEmail';
 import EmailStep, { InboxPreview } from './EmailStep';
@@ -48,6 +48,7 @@ const Reasons: FC<{ who: Who; channel: Channel }> = ({ who, channel }) => {
 		[who.noemail, 'have no email address'],
 		[who.bounced, 'have an address that doesn’t exist'],
 		[who.abroad, 'have a number in a country you don’t send to'],
+		[who.links, 'are in a country that blocks an SMS with a web link'],
 		[who.recent, `got an ${isMail ? 'email' : 'SMS'} in the last 24 hours`],
 	];
 	const some = rows.filter(([n]) => n > 0);
@@ -170,6 +171,13 @@ const CheckStep: FC<{ view: MarketingView; channel: Channel; id: string; draft: 
 						Moved into your sending hours, {check.when.hours}.
 					</Text>
 				)}
+				{sms?.countries
+					.filter(c => c.opensAt)
+					.map(c => (
+						<Text key={c.code} fontSize='12px' color='fg.muted'>
+							{c.name} gets it from {when(c.opensAt, tz)}, when it’s daytime there.
+						</Text>
+					))}
 				{mail && who.reach > 0 && lasts && (
 					<Text fontSize='12px' color='fg.muted'>
 						The last one goes out about {when(check.when.endsAt, tz)}.{pace && ` Your email account sends up to ${pace}.`}
@@ -185,12 +193,22 @@ const CheckStep: FC<{ view: MarketingView; channel: Channel; id: string; draft: 
 			<Row name='Cost'>
 				<Text>
 					{plural(sms.parts, 'SMS', 'SMS')}
-					{sms.price > 0 && `, about ${money(sms.cost, sms.currency)}`}
+					{sms.accounts.some(a => a.cost > 0) && `, about ${moneys(sms.accounts.filter(a => a.cost > 0).map(a => ({ currency: a.currency, amount: a.cost })))}`}
 				</Text>
-				{sms.balance && sms.balance.amount !== null && (
-					<Text fontSize='12px' color={sms.enough === false ? 'red.fg' : 'fg.muted'}>
-						Your balance is {money(sms.balance.amount, sms.currency)}.{sms.enough === false && ` That’s not enough. Recharge ${view.sms?.name || 'your gateway'} first, or it pauses partway.`}
-					</Text>
+				{sms.countries.length > 1 &&
+					sms.countries.map(c => (
+						<Text key={c.code} fontSize='12px' color='fg.muted' data-testid={`cost-${c.code}`}>
+							{c.name}: {people(c.people)}, {plural(c.parts, 'SMS', 'SMS')}
+							{c.price > 0 ? `, ${money(c.cost, c.currency)}` : ''}
+						</Text>
+					))}
+				{sms.accounts.map(
+					a =>
+						a.balance.amount !== null && (
+							<Text key={a.gateway} fontSize='12px' color={a.enough === false ? 'red.fg' : 'fg.muted'}>
+								Your {sms.accounts.length > 1 ? `${a.name} ` : ''}balance is {money(a.balance.amount, a.currency)}.{a.enough === false && ` That’s not enough. Recharge ${a.name} first, or it pauses partway.`}
+							</Text>
+						)
 				)}
 			</Row>
 			)}
@@ -302,8 +320,11 @@ const Composer: FC<{ view: MarketingView; channel: Channel; campaign?: Campaign 
 
 	const chosen = draft.everyone || draft.groups.length > 0;
 	const local = draft.at ? toLocal(draft.at, tz) : '';
+	/** Whether any SMS go to the business's own country: only there do its hours and its clock agree. */
+	const here = !view.sending.length || view.sending.some(c => c.code === view.business.country);
+	const abroad = view.sending.filter(c => c.code !== view.business.country).map(c => c.name);
 	/** An SMS keeps to the sending hours; an email waits quietly in the inbox. */
-	const openAt = (l: string) => (isMail ? l : nextOpen(l, view.rules));
+	const openAt = (l: string) => (isMail || !here ? l : nextOpen(l, view.rules));
 	const open = local ? openAt(local) : '';
 	const past = !!draft.at && new Date(draft.at).getTime() < Date.now();
 	const today = dayOf(Date.now(), tz);
@@ -443,7 +464,7 @@ const Composer: FC<{ view: MarketingView; channel: Channel; campaign?: Campaign 
 									</Box>
 								</Flex>
 								<Text {...help}>
-									{tz.replace(/_/g, ' ')} time.{!isMail && view.rules.to - view.rules.from < 24 && ` SMS only go out from ${hour(view.rules.from)} to ${view.rules.to === 24 ? 'midnight' : hour(view.rules.to)}.`}
+									{tz.replace(/_/g, ' ')} time.{!isMail && here && view.rules.to - view.rules.from < 24 && ` SMS only go out from ${hour(view.rules.from)} to ${view.rules.to === 24 ? 'midnight' : hour(view.rules.to)}.`}
 								</Text>
 							</Box>
 						)}
@@ -452,7 +473,10 @@ const Composer: FC<{ view: MarketingView; channel: Channel; campaign?: Campaign 
 						) : (
 							draft.at && open !== local && <Note tone='warning'>That’s outside your sending hours. It goes out {when(fromLocal(open, tz), tz)} instead.</Note>
 						)}
-						{!isMail && !draft.at && nextOpen(toLocal(Date.now(), tz), view.rules) !== toLocal(Date.now(), tz) && (
+						{!isMail && abroad.length > 0 && view.rules.to - view.rules.from < 24 && (
+							<Note>Your sending hours count by the clock in each country. If it’s night in {listOf(abroad)}, people there get it in their morning.</Note>
+						)}
+						{!isMail && here && !draft.at && nextOpen(toLocal(Date.now(), tz), view.rules) !== toLocal(Date.now(), tz) && (
 							<Note tone='warning'>It’s outside your sending hours now. It goes out {when(fromLocal(nextOpen(toLocal(Date.now(), tz), view.rules), tz), tz)}.</Note>
 						)}
 					</Flex>

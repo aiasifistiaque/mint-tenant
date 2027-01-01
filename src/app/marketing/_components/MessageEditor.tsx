@@ -4,12 +4,13 @@ import { FC, useEffect, useRef, useState } from 'react';
 import { Badge, Box, Button, Flex, Menu, Portal, SegmentGroup, Text, Textarea } from '@chakra-ui/react';
 import { ChevronDown, MessageSquareText, UserRound } from 'lucide-react';
 import { Dialog, DialogBody, DialogCloseButton, DialogFooter, DialogHeader } from '@/components/library';
+import { Dropdown } from '@/components/library/cl';
 import { styles } from '@/components/library/config';
 import GuideLink from '@/components/library/tenant/GuideLink';
 import { useGetMarketingContactsQuery, useGetSavedMessagesQuery } from '@/components/library/store/services/marketingApi';
 import type { MarketingView } from '@/components/library/store/services/marketingApi';
-import { num, plural } from '../_lib/format';
-import { MAX_PARTS, Person, compose, hasBangla, hasTags, heavySigns, measure, plain, tagsIn } from '../_lib/sms';
+import { listOf, num } from '../_lib/format';
+import { MAX_PARTS, Person, Stop, compose, hasAddress, hasBangla, hasTags, heavySigns, measure, plain, tagsIn } from '../_lib/sms';
 import { STARTERS, blanksIn } from '../_lib/starters';
 import { Note, help } from './ui';
 
@@ -28,11 +29,20 @@ export const usePreviewPerson = (channel: 'sms' | 'email' = 'sms'): Person => {
 	return c ? { name: c.name, phone: c.phoneText, email: c.email, details: c.details } : SAMPLE;
 };
 
-export const composed = (view: MarketingView, text: string, person: Person) => compose({ text, stopWord: view.rules.stopWord, person, linkBase: view.linkBase });
+/** The counter takes the longest way to stop among the countries they send to, so nobody's SMS is more than it says. */
+const longest = (view: MarketingView): Stop => (['link', 'reply'] as const).find(s => view.sending.some(c => c.stop === s)) || (view.sending.length ? 'none' : 'link');
+
+export const composed = (view: MarketingView, text: string, person: Person, stop: Stop = longest(view)) => compose({ text, stopWord: view.rules.stopWord, person, linkBase: view.linkBase, stop });
 
 export const PhonePreview: FC<{ view: MarketingView; text: string; person: Person }> = ({ view, text, person }) => {
-	const sms = text.trim() ? composed(view, text, person) : '';
-	const sender = view.sms?.keys?.senderId?.value || view.business.name;
+	const [chosen, setChosen] = useState('');
+	const place = view.sending.find(c => c.code === (chosen || view.country.code)) || view.sending[0];
+	const account = view.smsAccounts.find(a => a.gateway === place?.gateway);
+	const sms = text.trim() ? composed(view, text, person, place?.stop) : '';
+	// A Messaging Service picks the number itself.
+	const sender = (account?.sender?.kind !== 'service' && account?.sender?.show) || view.business.name;
+	// Only worth choosing where it looks different.
+	const differ = new Set(view.sending.map(c => `${c.stop} ${c.gateway}`)).size > 1;
 	return (
 		<Box borderWidth='1px' borderColor='border' borderRadius='24px' p={3} bg='bg.subtle' maxW='300px' w='full' mx='auto' data-testid='phone-preview'>
 			<Text fontSize='12px' fontWeight='600' textAlign='center' pb={2} mb={3} borderBottomWidth='1px' borderColor='border.muted'>
@@ -49,6 +59,11 @@ export const PhonePreview: FC<{ view: MarketingView; text: string; person: Perso
 					</Text>
 				)}
 			</Box>
+			{differ && (
+				<Box mt={3}>
+					<Dropdown size='xs' value={place?.code || ''} onChange={setChosen} items={view.sending.map(c => ({ value: c.code, label: `As seen in ${c.name}` }))} />
+				</Box>
+			)}
 			{sms && hasTags(text) && (
 				<Text fontSize='12px' color='fg.muted' textAlign='center' mt={3}>
 					As {person.name || 'one person'} sees it
@@ -184,7 +199,9 @@ const MessageEditor: FC<{ view: MarketingView; value: string; onChange: (text: s
 	const blanks = blanksIn(value);
 	const known = [...['name', 'firstName', 'phone', 'email'], ...view.details.map(d => d.key)];
 	const unknown = tagsIn(value).filter(t => !known.includes(t));
-	const brand = /[a-z]/i.test(view.sms?.keys?.senderId?.value || '') && !!value.trim() && !hasBangla(value);
+	// In Bangladesh a brand name as the sender may only send Bangla.
+	const brand = /[a-z]/i.test(view.smsAccounts.find(a => a.countries.includes('BD'))?.keys?.senderId?.value || '') && !!value.trim() && !hasBangla(value);
+	const blocked = hasAddress(value) ? view.sending.filter(c => !c.links) : [];
 	return (
 		<Box>
 			<Flex justify='space-between' align='center' gap={2} mb={2} wrap='wrap'>
@@ -247,7 +264,8 @@ const MessageEditor: FC<{ view: MarketingView; value: string; onChange: (text: s
 				)}
 				{blanks.length > 0 && <Note>Still to fill in: {blanks.join(' ')}</Note>}
 				{unknown.length > 0 && <Note tone='error'>Your contacts have no “{unknown[0]}”. Take it out, or pick a detail from the list.</Note>}
-				{brand && <Note tone='warning'>Your sender ID is a brand name, and those can only send Bangla. Write the message in Bangla.</Note>}
+				{brand && <Note tone='warning'>Your sender ID{view.sending.length > 1 ? ' in Bangladesh' : ''} is a brand name, and those can only send Bangla. Write the message in Bangla.</Note>}
+				{blocked.length > 0 && <Note tone='warning'>Phone networks in {listOf(blocked.map(c => c.name))} block an SMS with a web address, so people there are left out. Take it out to reach them too.</Note>}
 			</Flex>
 			<PickMessage open={picking} onClose={() => setPicking(false)} onPick={onChange} />
 		</Box>

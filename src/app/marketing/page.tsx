@@ -11,7 +11,7 @@ import type { Campaign, MarketingView } from '@/components/library/store/service
 import Calendar from './_components/Calendar';
 import { NewCampaign, whenOf } from './_components/campaigns';
 import { ChannelIcon, LinkButton, MarketingPage, Note, StatusBadge } from './_components/ui';
-import { errorText, money, num, people, share } from './_lib/format';
+import { errorText, money, moneys, num, people, share } from './_lib/format';
 
 /** Marketing's dashboard (backend docs/marketing/EMAIL_SMS.md §6, ES-08): what needs doing, how it's going, what's coming. */
 
@@ -102,7 +102,7 @@ const Dashboard: FC<{ view: MarketingView }> = ({ view }) => {
 	if (isLoading) return <Skeleton h='320px' />;
 	if (!d) return <ErrorState error={error} message={errorText(error)} onRetry={refetch} />;
 	const both = d.channels.sms && d.channels.email;
-	const balance = d.balance && d.balance.amount !== null ? d.balance.amount : null;
+	const balances = d.balances.filter(b => b.amount !== null);
 	return (
 		<>
 			{d.attention.map(a => (
@@ -145,11 +145,14 @@ const Dashboard: FC<{ view: MarketingView }> = ({ view }) => {
 							{both && <Kind channel='sms'>SMS</Kind>}
 					<Grid templateColumns={TILES} gap={3} opacity={isFetching ? 0.7 : 1} data-testid='tiles-sms'>
 						<StatTile label='SMS sent' value={num(d.now.messages)} hint={change(d.now.messages, d.before.messages)} />
+						{d.now.delivered + d.now.undelivered > 0 && <StatTile label='Delivered' value={num(d.now.delivered)} hint={d.now.undelivered ? `${num(d.now.undelivered)} didn’t arrive` : 'None failed to arrive'} />}
 						<StatTile label='Opened a link' value={num(d.now.clicked)} hint={d.now.messages ? `${share(d.now.clicked, d.now.messages)} of those sent` : change(0, 0)} />
 						<StatTile label='Stopped your SMS' value={num(d.now.stopped)} hint={d.now.messages ? `${share(d.now.stopped, d.now.messages)} of those sent` : change(0, 0)} />
-						<StatTile label='Spent' value={money(d.now.cost, d.currency)} hint={change(d.now.cost, d.before.cost, n => money(n, d.currency))} />
+						<StatTile label='Spent' value={money(d.now.costs[0]?.amount || 0, d.now.costs[0]?.currency)} hint={d.now.costs.length > 1 ? `and ${moneys(d.now.costs.slice(1))}` : new Set([...d.now.costs, ...d.before.costs].map(c => c.currency)).size > 1 ? `Was ${moneys(d.before.costs)}` : change(d.now.costs[0]?.amount || 0, d.before.costs[0]?.amount || 0, n => money(n, (d.now.costs[0] || d.before.costs[0])?.currency))} />
 						<StatTile label='People you can text' value={num(d.reach)} hint={`${num(d.now.added)} added in ${days} days`} href={projectHref('/marketing/contacts')} />
-						{balance !== null && <StatTile label='SMS balance' value={money(balance, d.currency)} hint={view.sms?.name} />}
+						{balances.map(b => (
+							<StatTile key={b.gateway} label='SMS balance' value={money(b.amount || 0, b.currency)} hint={b.name} />
+						))}
 					</Grid>
 						</>
 					)}

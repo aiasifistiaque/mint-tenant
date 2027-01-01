@@ -12,8 +12,8 @@ import GuideLink from '@/components/library/tenant/GuideLink';
 import { useCreateMarketingCampaignMutation, useGetCampaignPeopleQuery, useMoveMarketingCampaignMutation, useSteerMarketingCampaignMutation } from '@/components/library/store/services/marketingApi';
 import type { CampaignReport, MarketingView } from '@/components/library/store/services/marketingApi';
 import SeeEmail from '../_email/SeeEmail';
-import { fromLocal, money, num, people, plural, share, toLocal, when } from '../_lib/format';
-import { ChannelIcon, Note, PERSON, Pager, StatusBadge, failed, label, ok } from './ui';
+import { fromLocal, listOf, money, moneys, num, people, plural, share, toLocal, when } from '../_lib/format';
+import { ChannelIcon, DELIVERY, Note, PERSON, Pager, StatusBadge, failed, label, ok } from './ui';
 
 /** A campaign once it's scheduled (backend docs/marketing/EMAIL_SMS.md E17, ES-07, ES-13): undo, move, pause, and how it did. */
 
@@ -47,6 +47,8 @@ const People: FC<{ c: CampaignReport }> = ({ c }) => {
 		...(
 			[
 				['sent', 'Sent', n.sent],
+				['delivered', 'Delivered', n.delivered],
+				['undelivered', 'Not delivered', n.undelivered],
 				['failed', 'Failed', n.failed],
 				['unsure', 'Not sure', n.unsure],
 				['skipped', 'Left out', n.skipped],
@@ -99,8 +101,8 @@ const People: FC<{ c: CampaignReport }> = ({ c }) => {
 							label: 'What happened',
 							render: r => (
 								<Flex gap={2} align='center'>
-									<Badge size='sm' colorPalette={PERSON[r.state].color}>
-										{PERSON[r.state].label}
+									<Badge size='sm' colorPalette={(r.delivery ? DELIVERY[r.delivery] : PERSON[r.state]).color}>
+										{(r.delivery ? DELIVERY[r.delivery] : PERSON[r.state]).label}
 									</Badge>
 									<Text fontSize='inherit' color='fg.muted' truncate title={r.reason}>
 										{[r.opened && 'opened it', r.clicked && (isMail ? 'clicked a link' : 'opened a link'), r.stopped && (isMail ? 'unsubscribed' : 'stopped your SMS'), r.reason].filter(Boolean).join(', ')}
@@ -129,6 +131,7 @@ const Report: FC<{ view: MarketingView; c: CampaignReport }> = ({ view, c }) => 
 	const seconds = useSecondsTo(c.status === 'scheduled' ? c.sendAt : null);
 	const soon = c.status === 'scheduled' && seconds <= 75;
 	const n = c.counts;
+	const names = { any: view.smsAccounts.length > 1 ? 'the gateway' : view.smsAccounts[0]?.name || 'your gateway', telling: listOf(view.smsAccounts.filter(a => a.reports).map(a => a.name)) || 'one of your gateways' };
 	const finished = n.sent + n.failed + n.unsure + n.skipped;
 	const act = async (to: 'cancel' | 'pause' | 'resume', done?: string) => {
 		try {
@@ -237,7 +240,7 @@ const Report: FC<{ view: MarketingView; c: CampaignReport }> = ({ view, c }) => 
 					)}
 					{c.estimate && !c.startedAt && (
 						<Text fontSize='13px' color='fg.muted'>
-							{isMail ? `${people(c.estimate.people)}. The last one goes out about ${when(c.estimate.endsAt, tz)}.` : `${people(c.estimate.people)}, ${plural(c.estimate.parts, 'SMS', 'SMS')}, about ${money(c.estimate.cost, c.currency)}`}
+							{isMail ? `${people(c.estimate.people)}. The last one goes out about ${when(c.estimate.endsAt, tz)}.` : `${people(c.estimate.people)}, ${plural(c.estimate.parts, 'SMS', 'SMS')}, about ${moneys(c.estimate.costs || [{ currency: c.currency, amount: c.estimate.cost }])}`}
 						</Text>
 					)}
 				</Flex>
@@ -247,16 +250,17 @@ const Report: FC<{ view: MarketingView; c: CampaignReport }> = ({ view, c }) => 
 				<>
 					<Grid templateColumns='repeat(auto-fit, minmax(150px, 1fr))' gap={3}>
 						<StatTile label='Sent' value={num(n.sent)} hint={`of ${people(n.people)}`} />
+						{c.reports !== 'none' && <StatTile label='Delivered' value={num(n.delivered)} hint={n.undelivered ? `${num(n.undelivered)} didn’t arrive` : `${share(n.delivered, n.sent)} of those sent`} />}
 						{isMail && <StatTile label='Opened' value={num(n.opened)} hint={`About ${share(n.opened, n.sent)} of those sent`} />}
 						<StatTile label={isMail ? 'Clicked a link' : 'Opened a link'} value={c.links.length ? num(n.clicked) : 'No link'} hint={c.links.length ? `${share(n.clicked, n.sent)} of those sent` : 'Add one next time to see who’s interested'} />
 						<StatTile label={isMail ? 'Unsubscribed' : 'Stopped your SMS'} value={num(n.stopped)} hint={share(n.stopped, n.sent)} />
 						<StatTile label='Didn’t go' value={num(n.failed + n.unsure)} hint={n.unsure ? `${num(n.unsure)} not sure` : n.failed ? 'See why below' : c.status === 'sent' ? 'Everything went out' : 'None so far'} />
-						{!isMail && <StatTile label='Cost' value={c.price ? money(c.cost, c.currency) : num(n.parts)} hint={plural(n.parts, 'SMS', 'SMS')} />}
+						{!isMail && <StatTile label='Cost' value={c.costs[0]?.amount ? money(c.costs[0].amount, c.costs[0].currency) : num(n.parts)} hint={[c.costs[1]?.amount && `and ${moneys(c.costs.slice(1))}`, plural(n.parts, 'SMS', 'SMS')].filter(Boolean).join(', ')} />}
 					</Grid>
 					<Text fontSize='12px' color='fg.muted'>
 						{isMail
 							? 'Opened is about right, never exact: some inboxes open every email by themselves, and others hide it. Clicks are sure.'
-							: `Sent means ${view.sms?.name || 'your gateway'} took the SMS. It doesn’t tell us whether each phone got it.`}
+							: `Sent means ${names.any} took the SMS. ${c.reports === 'none' ? 'It doesn’t tell us whether each phone got it.' : c.reports === 'all' ? 'Delivered means the phone network says it arrived. That can take some minutes, and more if a phone is off.' : `Delivered means the phone network says it arrived. Only ${names.telling} tells us that, so the others stay at Sent.`}`}
 					</Text>
 				</>
 			)}
@@ -284,8 +288,8 @@ const Report: FC<{ view: MarketingView; c: CampaignReport }> = ({ view, c }) => 
 								label: '',
 								width: '110px',
 								render: r => (
-									<Badge size='sm' colorPalette={PERSON[r.state].color}>
-										{PERSON[r.state].label}
+									<Badge size='sm' colorPalette={r.state === 'undelivered' ? DELIVERY.undelivered.color : PERSON[r.state].color}>
+										{r.state === 'undelivered' ? DELIVERY.undelivered.label : PERSON[r.state].label}
 									</Badge>
 								),
 							},

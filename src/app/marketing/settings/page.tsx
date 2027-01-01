@@ -8,13 +8,12 @@ import { EmptyState, Panel } from '@/components/library/cl';
 import { projectHref } from '@/components/library/config/lib/constants/panel';
 import GuideLink from '@/components/library/tenant/GuideLink';
 import { useGetMarketingBalanceQuery, useSaveMarketingMutation } from '@/components/library/store/services/marketingApi';
-import type { MarketingBalance, MarketingView } from '@/components/library/store/services/marketingApi';
+import type { MarketingView, SmsBalance } from '@/components/library/store/services/marketingApi';
 import { BusinessFields, BusinessValue, LimitFields } from '../_components/Business';
 import MailAccount from '../_components/MailAccount';
-import { SmsConnect, SmsTest } from '../_components/SmsAccount';
+import SmsAccounts, { allTested, inUse } from '../_components/SmsAccount';
 import TurnOff, { OffAction } from '../_components/TurnOff';
-import { MarketingPage, Note, failed, ok } from '../_components/ui';
-import { money } from '../_lib/format';
+import { MarketingPage, failed, ok } from '../_components/ui';
 
 /** Marketing → Settings (backend docs/marketing/EMAIL_SMS.md ES-02, ES-03, ES-10): what set-up asked, to change later, and turning it off. */
 
@@ -22,11 +21,11 @@ import { money } from '../_lib/format';
  * SMS or email: its account and test. The one that isn't used is one line and a button; it joins once its test has
  * passed, and the last one can't be left (that's turning Marketing off).
  */
-const ChannelPanel: FC<{ channel: 'sms' | 'email'; view: MarketingView; balance?: MarketingBalance | null }> = ({ channel, view, balance }) => {
+const ChannelPanel: FC<{ channel: 'sms' | 'email'; view: MarketingView; balances?: SmsBalance[] }> = ({ channel, view, balances }) => {
 	const sms = channel === 'sms';
 	const on = view.channels[channel];
 	const both = view.channels.sms && view.channels.email;
-	const tested = !!(sms ? view.sms : view.mail)?.tested;
+	const tested = sms ? allTested(view) : !!view.mail?.tested;
 	const word = sms ? 'SMS' : 'email';
 	const [adding, setAdding] = useState(false);
 	const [leaving, setLeaving] = useState(false);
@@ -48,16 +47,15 @@ const ChannelPanel: FC<{ channel: 'sms' | 'email'; view: MarketingView; balance?
 			data-testid={`channel-${channel}`}
 			title={
 				<Flex align='center' gap={2}>
-					{sms ? 'SMS account' : 'Email account'}
+					{sms ? (inUse(view).length > 1 ? 'SMS accounts' : 'SMS account') : 'Email account'}
 					<Badge size='xs' colorPalette={!on ? 'gray' : tested ? 'green' : 'orange'} variant={on ? undefined : 'outline'}>
 						{!on ? 'Not used' : tested ? 'Working' : 'Needs a test'}
 					</Badge>
 				</Flex>
 			}
-			subtitle={open && sms && balance && !balance.error && balance.amount !== null ? `Balance: ${money(balance.amount, view.sms?.currency)}` : undefined}
 			actions={
 				<Flex align='center' gap={3}>
-					<GuideLink section={sms ? 'marketing-bulksmsbd' : 'marketing-email-account'} />
+					<GuideLink section={sms ? 'marketing-sms-account' : 'marketing-email-account'} />
 					{!open && (
 						<Button size='xs' px={3} onClick={() => setAdding(true)}>
 							Add {word}
@@ -72,19 +70,7 @@ const ChannelPanel: FC<{ channel: 'sms' | 'email'; view: MarketingView; balance?
 			)}
 			{open && (
 				<Flex direction='column' gap={6}>
-					{sms ? (
-						<>
-							{balance?.error && <Note tone='error'>{balance.error}</Note>}
-							<SmsConnect view={view} />
-							{view.sms && (
-								<Box borderTopWidth='1px' borderColor='border.muted' pt={5}>
-									<SmsTest view={view} />
-								</Box>
-							)}
-						</>
-					) : (
-						<MailAccount view={view} />
-					)}
+					{sms ? <SmsAccounts view={view} balances={balances} /> : <MailAccount view={view} />}
 					{(!on || both) && (
 						<Flex borderTopWidth='1px' borderColor='border.muted' pt={5} gap={2} align='center' wrap='wrap'>
 							{on ? (
@@ -129,8 +115,7 @@ const Settings: FC<{ view: MarketingView }> = ({ view }) => {
 	const [value, setValue] = useState<BusinessValue>(saved);
 	const [off, setOff] = useState<OffAction | null>(null);
 	const [save, saving] = useSaveMarketingMutation();
-	const { data: now } = useGetMarketingBalanceQuery(undefined, { skip: !view.sms });
-	const balance = now?.balance || view.sms?.balance;
+	const { data: now } = useGetMarketingBalanceQuery(undefined, { skip: !view.smsAccounts.length });
 	const changed = JSON.stringify(value) !== JSON.stringify(saved);
 	const submit = async () => {
 		try {
@@ -146,7 +131,7 @@ const Settings: FC<{ view: MarketingView }> = ({ view }) => {
 		<Box maxW='860px'>
 			<Flex direction='column' gap={4}>
 				{(['sms', 'email'] as const).map(channel => (
-					<ChannelPanel key={channel} channel={channel} view={view} balance={balance} />
+					<ChannelPanel key={channel} channel={channel} view={view} balances={now?.balances} />
 				))}
 				<Panel title='Your business and sending hours' actions={<GuideLink section='marketing-settings' />}>
 					<Flex direction='column' gap={5}>
