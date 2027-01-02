@@ -247,6 +247,7 @@ const GUIDE_OF: Record<string, string> = {
 	'marketing-bulksmsbd': 'marketing',
 	'marketing-sms-account': 'marketing',
 	'marketing-twilio': 'marketing',
+	'marketing-own-gateway': 'marketing',
 	'marketing-countries': 'marketing',
 	'marketing-replies': 'marketing',
 	'marketing-email-account': 'marketing',

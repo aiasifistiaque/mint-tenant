@@ -33,6 +33,12 @@ export type MarketingGateway = {
 export type MarketingBalance = { amount: number | null; error: string; at?: string; currency?: string };
 export type SmsBalance = MarketingBalance & { gateway: string; name: string };
 
+/** What goes in a field of an SMS company filled in by hand (backend gateways/own.ts). */
+export type OwnSmsRole = 'to' | 'text' | 'sender' | 'key' | 'fixed' | 'letters' | 'id';
+/** `set`: a key is saved, and never shown. `other`: for a message in other letters. `raw`: in JSON, without quotes. */
+export type OwnSmsPart = { id: string; in: 'query' | 'body' | 'header'; name: string; role: OwnSmsRole; value: string; other?: string; raw?: boolean; set?: boolean };
+export type OwnSms = { name: string; method: 'GET' | 'POST'; url: string; body: 'form' | 'json'; numbers: 'plus' | 'plain' | 'local' | 'bare'; parts: OwnSmsPart[]; /** What its yes looks like, in words. */ yes: string };
+
 /** An account SMS go through. The sender, keys, test and balance only for those who may write or set up. */
 export type SmsAccount = {
 	gateway: string;
@@ -43,7 +49,10 @@ export type SmsAccount = {
 	reports: boolean;
 	sender?: { kind: 'number' | 'name' | 'service'; show: string } | null;
 	keys?: Record<string, { set: boolean; value?: string }>;
-	test?: { ok: boolean; message: string; at: string; to: string } | null;
+	/** An own one's answer, and whether we still have to hear if the SMS arrived: `marks` can show that it did. */
+	test?: { ok: boolean; message: string; at: string; to: string; status?: number; answer?: string; asking?: boolean; marks?: string[] } | null;
+	/** Filled in by the owner; only for those who set it up. */
+	own?: OwnSms;
 	balance?: MarketingBalance | null;
 	/** Whether people's answers (STOP) come to Mint; null where they can't answer. */
 	replies?: { state: 'on' | 'taken' | 'off'; message: string; url: string } | null;
@@ -74,6 +83,8 @@ export type MarketingView = {
 	details: MarketingDetail[];
 	country: { code: string; name: string; dialCode: string };
 	gateways: MarketingGateway[];
+	/** How many SMS companies can still be filled in by hand. */
+	ownGateways?: { most: number; left: number };
 	smsAccounts: SmsAccount[];
 	sending: SmsCountry[];
 	mail: MarketingMail | null;
@@ -244,7 +255,7 @@ export const marketingApi = mainApi.enhanceEndpoints({ addTagTypes: [...TAGS] })
 			query: body => ({ url: 'marketing', method: 'PUT', body }),
 			invalidatesTags: ['marketing', ...CAMPAIGN],
 		}),
-		saveMarketingSms: builder.mutation<MarketingView, { gateway: string; countries: string[]; keys?: Record<string, string>; prices?: Record<string, number | string>; takeReplies?: boolean }>({
+		saveMarketingSms: builder.mutation<MarketingView, { gateway: string; countries: string[]; keys?: Record<string, string>; prices?: Record<string, number | string>; takeReplies?: boolean; own?: Omit<OwnSms, 'yes'>; currency?: string }>({
 			query: body => ({ url: 'marketing/sms', method: 'PUT', body }),
 			invalidatesTags: ['marketing', ...CAMPAIGN],
 		}),
@@ -252,6 +263,10 @@ export const marketingApi = mainApi.enhanceEndpoints({ addTagTypes: [...TAGS] })
 		getSmsCountry: builder.query<SmsCountryRules, string>({ query: code => `marketing/sms/country/${code}` }),
 		testMarketingSms: builder.mutation<{ ok: boolean; message: string; view: MarketingView }, { to: string; gateway: string }>({
 			query: body => ({ url: 'marketing/sms/test', method: 'POST', body }),
+			invalidatesTags: ['marketing', ...CAMPAIGN],
+		}),
+		confirmMarketingSms: builder.mutation<{ ok: boolean; message: string; view: MarketingView }, { gateway: string; arrived: boolean; mark?: number; text?: string }>({
+			query: body => ({ url: 'marketing/sms/confirm', method: 'POST', body }),
 			invalidatesTags: ['marketing', ...CAMPAIGN],
 		}),
 		saveMarketingMail: builder.mutation<MarketingView, { account: string; perHour?: number | null; perDay?: number | null }>({
@@ -386,6 +401,7 @@ export const {
 	useRemoveMarketingSmsMutation,
 	useGetSmsCountryQuery,
 	useTestMarketingSmsMutation,
+	useConfirmMarketingSmsMutation,
 	useSaveMarketingMailMutation,
 	useTestMarketingMailMutation,
 	useGetMarketingMailDomainQuery,

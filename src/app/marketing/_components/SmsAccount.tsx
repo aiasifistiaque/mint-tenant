@@ -5,17 +5,20 @@ import { Badge, Box, Button, Flex, Grid, Input, Link, Text } from '@chakra-ui/re
 import { ExternalLink, Plus, RefreshCw } from 'lucide-react';
 import { PromptDialog } from '@/components/library';
 import { Dropdown } from '@/components/library/cl';
-import CountrySelect from '@/components/library/tenant/CountrySelect';
+import CountrySelect, { useCountries } from '@/components/library/tenant/CountrySelect';
 import GuideLink from '@/components/library/tenant/GuideLink';
 import { useGetSmsCountryQuery, useRemoveMarketingSmsMutation, useSaveMarketingMutation, useSaveMarketingSmsMutation, useTestMarketingSmsMutation } from '@/components/library/store/services/marketingApi';
 import type { MarketingBalance, MarketingGateway, MarketingView, SmsAccount, SmsBalance, SmsCountry } from '@/components/library/store/services/marketingApi';
 import { errorText, listOf, money, plural, sign } from '../_lib/format';
+import { blank, type OwnDraft } from '../_lib/ownSms';
+import { Answer, Arrived, CurrencyField, OWN, OwnFields, isOwn } from './OwnGateway';
 import { Choice, Note, Reveal, failed, help, label, ok } from './ui';
 
 /**
  * The SMS accounts (backend docs/marketing/EMAIL_SMS.md E1c, §21, ES-03, ES-15), in set-up and in Settings. Each
  * country goes through one gateway, at its own price; an account sends to one country or many. Adding a country says
  * first what that country asks for. An account works once a test SMS has arrived.
+ * An SMS company that isn't on the list is filled in by hand (OwnGateway.tsx).
  */
 
 /** The gateways for a country: those that work first, and among them the country's own. */
@@ -25,8 +28,15 @@ export const gatewaysOf = (view: MarketingView, country: string) => [...view.gat
 export const inUse = (view: MarketingView) => view.smsAccounts.filter(a => a.countries.length);
 export const allTested = (view: MarketingView) => inUse(view).length > 0 && inUse(view).every(a => a.tested);
 
-const guideOf = (g: MarketingGateway) => g.guide || 'marketing-setup';
-const nameOf = (view: MarketingView, gateway: string) => view.gateways.find(g => g.id === gateway)?.name || gateway;
+const guideOf = (g: { guide: string }) => g.guide || 'marketing-setup';
+const nameOf = (view: MarketingView, gateway: string) => [...view.gateways, ...view.smsAccounts.map(a => ({ id: a.gateway, name: a.name }))].find(g => g.id === gateway)?.name || gateway;
+
+/** An SMS company of the owner's own, as the list shows the others: one already filled in, or a new one. */
+const ownAs = (id: string, name: string, currency = '', summary = ''): MarketingGateway => ({ id, name, countries: ['*'], ready: true, summary, needs: '', price: { from: 0, to: 0, currency, note: '' }, links: { signUp: '' }, fields: [], guide: 'marketing-own-gateway', reports: false });
+const ownsOf = (view: MarketingView) => [
+	...view.smsAccounts.filter(a => isOwn(a.gateway)).map(a => ownAs(a.gateway, a.name, a.currency)),
+	...(view.ownGateways?.left ? [ownAs(OWN, 'Another SMS company', '', 'One near you that isn’t here. If it can send SMS from a website or an app, you can connect it with the example on its API page.')] : []),
+];
 const typedPrice = (v: string) => v.replace(/[^\d.]/g, '');
 
 /** What a country asks for, before anything is typed. */
@@ -100,24 +110,28 @@ const AddCountry: FC<{ view: MarketingView; onDone: () => void; onCancel?: () =>
 	const [gateway, setGateway] = useState('');
 	const [keys, setKeys] = useState<Record<string, string>>({});
 	const [price, setPrice] = useState('');
+	const [own, setOwn] = useState<OwnDraft>(blank);
+	const [currency, setCurrency] = useState('');
 	const [error, setError] = useState('');
 	const [save, saving] = useSaveMarketingSmsMutation();
+	const { countries } = useCountries();
 	const now = view.sending.find(s => s.code === country);
-	const list = useMemo(() => (country ? gatewaysOf(view, country).filter(x => x.id !== now?.gateway) : []), [view, country, now?.gateway]);
+	const list = useMemo(() => (country ? [...gatewaysOf(view, country), ...ownsOf(view)].filter(x => x.id !== now?.gateway) : []), [view, country, now?.gateway]);
 	const g = list.find(x => x.id === gateway) || null;
 	const mine = view.smsAccounts.find(a => a.gateway === g?.id);
-	const everywhere = !!g?.countries.includes('*');
+	const byHand = g?.id === OWN;
+	const everywhere = !!g?.countries.includes('*') && !isOwn(g.id);
 
 	// The only one that works there is picked for them, and so is one made for that country.
 	useEffect(() => {
-		const ready = list.filter(x => x.ready);
-		if (ready.some(x => x.id === gateway)) return;
+		if (list.some(x => x.ready && x.id === gateway)) return;
+		const ready = list.filter(x => x.ready && !isOwn(x.id));
 		const local = ready.filter(x => x.countries.includes(country));
 		setGateway(ready.length === 1 ? ready[0].id : local.length === 1 && !now ? local[0].id : '');
 	}, [list]);
 	useEffect(() => {
 		setKeys(Object.fromEntries((g?.fields || []).filter(f => !f.secret).map(f => [f.key, mine?.keys?.[f.key]?.value || ''])));
-		setPrice(g && !everywhere ? String(g.price.from) : '');
+		setPrice(g && !everywhere && g.price.from ? String(g.price.from) : '');
 		setError('');
 	}, [g?.id, country]);
 
@@ -125,7 +139,7 @@ const AddCountry: FC<{ view: MarketingView; onDone: () => void; onCancel?: () =>
 		if (!g) return;
 		setError('');
 		try {
-			const v = await save({ gateway: g.id, countries: [...(mine?.countries || []).filter(c => c !== country), country], ...(!mine && { keys }), ...(price && { prices: { [country]: price } }) }).unwrap();
+			const v = await save({ gateway: g.id, countries: [...(mine?.countries || []).filter(c => c !== country), country], ...(!mine && !byHand && { keys }), ...(byHand && { own, ...(currency && { currency }) }), ...(price && { prices: { [country]: price } }) }).unwrap();
 			const wrong = v.smsAccounts.find(a => a.gateway === g.id)?.balance?.error;
 			if (wrong) return setError(wrong);
 			onDone();
@@ -133,7 +147,7 @@ const AddCountry: FC<{ view: MarketingView; onDone: () => void; onCancel?: () =>
 			setError(errorText(e));
 		}
 	};
-	const complete = !!g && (!!mine || g.fields.every(f => keys[f.key]?.trim()));
+	const complete = !!g && (!!mine || (byHand ? !!own.name.trim() && !!own.url.trim() && own.parts.some(p => p.name.trim()) : g.fields.every(f => keys[f.key]?.trim())));
 
 	return (
 		<Flex direction='column' gap={5} data-testid='add-country'>
@@ -179,7 +193,7 @@ const AddCountry: FC<{ view: MarketingView; onDone: () => void; onCancel?: () =>
 										) : (
 											<>
 												{x.summary} {x.needs}
-												<br />
+												{x.price.note && <br />}
 												{x.price.note}
 											</>
 										)
@@ -193,7 +207,12 @@ const AddCountry: FC<{ view: MarketingView; onDone: () => void; onCancel?: () =>
 			{g && <Rules code={country} dear={everywhere} />}
 			{g && (
 				<Box>
-					{!mine && (
+					{byHand && (
+						<Box mb={5}>
+							<OwnFields value={own} onChange={setOwn} dialCode={countries.find(c => c.code === country)?.dialCode || ''} fresh />
+						</Box>
+					)}
+					{!mine && !byHand && (
 						<Flex justify='space-between' align='center' gap={3} mb={3} wrap='wrap'>
 							<Text fontSize='13px' fontWeight='600'>
 								Your {g.name} account
@@ -207,8 +226,9 @@ const AddCountry: FC<{ view: MarketingView; onDone: () => void; onCancel?: () =>
 						</Flex>
 					)}
 					<Grid templateColumns={{ base: '1fr', md: '1fr 1fr' }} gap={4}>
-						{!mine && <KeyFields g={g} keys={keys} onChange={setKeys} />}
-						<PriceField id='sms-price' name={g.name} currency={mine?.currency || g.price.currency} value={price} onChange={setPrice} looksUp={everywhere} />
+						{!mine && !byHand && <KeyFields g={g} keys={keys} onChange={setKeys} />}
+						{byHand && <CurrencyField country={country} value={currency} onChange={setCurrency} />}
+						<PriceField id='sms-price' name={byHand ? own.name.trim() || 'the company' : g.name} currency={mine?.currency || (byHand ? currency || countries.find(c => c.code === country)?.currency?.code || '' : g.price.currency)} value={price} onChange={setPrice} looksUp={everywhere} />
 					</Grid>
 				</Box>
 			)}
@@ -221,7 +241,7 @@ const AddCountry: FC<{ view: MarketingView; onDone: () => void; onCancel?: () =>
 				<Flex align='center' gap={2} wrap='wrap'>
 					{g && (
 						<Button size='sm' px={4} loading={saving.isLoading} disabled={!complete} onClick={submit}>
-							{!mine ? `Connect ${g.name}` : now ? `Move to ${g.name}` : 'Add country'}
+							{!mine ? `Connect ${byHand ? own.name.trim() || 'it' : g.name}` : now ? `Move to ${g.name}` : 'Add country'}
 						</Button>
 					)}
 					{onCancel && (
@@ -240,7 +260,13 @@ export const SmsTest: FC<{ view: MarketingView; account: SmsAccount }> = ({ view
 	const [to, setTo] = useState('');
 	const [test, testing] = useTestMarketingSmsMutation();
 	const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
-	const last = result || (account.tested && account.test ? { ok: true, message: `Tested. The last test went to ${account.test.to}.` } : null);
+	const byHand = isOwn(account.gateway);
+	const asking = !!account.test?.asking;
+	const last = asking
+		? null
+		: account.tested && account.test && !result?.ok
+			? { ok: true, message: `Tested. The last test went to ${account.test.to}.` }
+			: result || (byHand && account.test && !account.tested && !account.test.ok ? { ok: false, message: account.test.message } : null);
 	const price = view.sending.find(s => s.gateway === account.gateway)?.price;
 	const id = `sms-test-${account.gateway}`;
 	const go = async () => {
@@ -273,12 +299,22 @@ export const SmsTest: FC<{ view: MarketingView; account: SmsAccount }> = ({ view
 				</Button>
 			</Flex>
 			<Text {...help}>
-				One real SMS{price ? `, about ${money(price, account.currency)}` : ''}. It checks that your sender works{account.reports ? ', and waits a few seconds to see it arrive' : ''}.
+				One real SMS{price ? `, about ${money(price, account.currency)}` : ''}. {byHand && !account.own?.yes ? `It shows how ${account.name} says that an SMS went out.` : `It checks that your sender works${account.reports ? ', and waits a few seconds to see it arrive' : ''}.`}
 			</Text>
+			{asking && (
+				<Reveal key={account.test!.at} mt={3}>
+					<Arrived account={account} onDone={() => setResult(null)} />
+				</Reveal>
+			)}
 			{last && (
 				<Box mt={3}>
 					<Note tone={last.ok ? 'success' : 'error'}>{last.message}</Note>
 					{result && <Reveal key={result.message}>{null}</Reveal>}
+					{byHand && !last.ok && !!account.test?.status && (
+						<Box mt={3}>
+							<Answer account={account} />
+						</Box>
+					)}
 				</Box>
 			)}
 		</Box>
@@ -289,12 +325,15 @@ const STOPS: Record<SmsCountry['stop'], string> = { link: 'People stop with a li
 
 /** One account: its countries with their prices, its keys, where answers go, its test, and removing it. */
 const Account: FC<{ view: MarketingView; account: SmsAccount; balance?: MarketingBalance | null }> = ({ view, account, balance }) => {
-	const g = view.gateways.find(x => x.id === account.gateway) || null;
+	const byHand = isOwn(account.gateway);
+	const g = view.gateways.find(x => x.id === account.gateway) || (byHand ? ownAs(account.gateway, account.name) : null);
 	const countries = view.sending.filter(s => s.gateway === account.gateway);
 	const saved = Object.fromEntries(countries.map(c => [c.code, c.price ? String(c.price) : '']));
 	const [prices, setPrices] = useState<Record<string, string>>({});
 	const [changing, setChanging] = useState(false);
 	const [keys, setKeys] = useState<Record<string, string>>({});
+	const [own, setOwn] = useState<OwnDraft>(blank);
+	const [currency, setCurrency] = useState('');
 	const [error, setError] = useState('');
 	const [asking, setAsking] = useState<'remove' | 'replies' | SmsCountry | null>(null);
 	const [save, saving] = useSaveMarketingSmsMutation();
@@ -303,8 +342,9 @@ const Account: FC<{ view: MarketingView; account: SmsAccount; balance?: Marketin
 	const priced = { ...saved, ...prices };
 	const changed = countries.some(c => priced[c.code] !== saved[c.code]);
 	const only = inUse(view).length <= 1;
+	const { countries: all } = useCountries();
 
-	const put = async (body: Partial<{ countries: string[]; keys: Record<string, string>; prices: Record<string, string>; takeReplies: boolean }>, done: string) => {
+	const put = async (body: Partial<{ countries: string[]; keys: Record<string, string>; prices: Record<string, string>; takeReplies: boolean; own: OwnDraft; currency: string }>, done: string) => {
 		setError('');
 		try {
 			const v = await save({ gateway: account.gateway, countries: account.countries, ...body }).unwrap();
@@ -315,7 +355,7 @@ const Account: FC<{ view: MarketingView; account: SmsAccount; balance?: Marketin
 			setChanging(false);
 			ok(done);
 		} catch (e) {
-			if (body.keys) return setError(errorText(e));
+			if (body.keys || body.own) return setError(errorText(e));
 			setAsking(null);
 			failed(e);
 		}
@@ -323,6 +363,8 @@ const Account: FC<{ view: MarketingView; account: SmsAccount; balance?: Marketin
 	const open = () => {
 		setError('');
 		setKeys(Object.fromEntries((g?.fields || []).filter(f => !f.secret).map(f => [f.key, account.keys?.[f.key]?.value || ''])));
+		if (account.own) setOwn(account.own);
+		setCurrency(account.currency);
 		setChanging(true);
 	};
 
@@ -365,17 +407,27 @@ const Account: FC<{ view: MarketingView; account: SmsAccount; balance?: Marketin
 
 			{changing && g && (
 				<Box mt={4} pt={4} borderTopWidth='1px' borderColor='border.muted'>
-					<Grid templateColumns={{ base: '1fr', md: '1fr 1fr' }} gap={4}>
-						<KeyFields g={g} mine={account} keys={keys} onChange={setKeys} />
-					</Grid>
+					{byHand ? (
+						<Flex direction='column' gap={5}>
+							<OwnFields value={own} onChange={setOwn} dialCode={all.find(c => c.code === account.countries[0])?.dialCode || ''} />
+							<Box maxW='360px'>
+								<CurrencyField country={account.countries[0]} value={currency} onChange={setCurrency} />
+							</Box>
+							{account.tested && <Note>If you change more than the name or the money, send yourself a test again. Campaigns wait until it has passed.</Note>}
+						</Flex>
+					) : (
+						<Grid templateColumns={{ base: '1fr', md: '1fr 1fr' }} gap={4}>
+							<KeyFields g={g} mine={account} keys={keys} onChange={setKeys} />
+						</Grid>
+					)}
 					{error && (
 						<Reveal key={error} mt={4}>
 							<Note tone='error'>{error}</Note>
 						</Reveal>
 					)}
 					<Flex mt={4} gap={2}>
-						<Button size='sm' px={4} loading={saving.isLoading} disabled={!g.fields.every(f => keys[f.key]?.trim() || account.keys?.[f.key]?.set)} onClick={() => put({ keys }, `${account.name} saved`)}>
-							Save and check
+						<Button size='sm' px={4} loading={saving.isLoading} disabled={!g.fields.every(f => keys[f.key]?.trim() || account.keys?.[f.key]?.set)} onClick={() => put(byHand ? { own, currency } : { keys }, `${byHand ? own.name : account.name} saved`)}>
+							{byHand ? 'Save' : 'Save and check'}
 						</Button>
 						<Button size='sm' px={3} variant='ghost' onClick={() => setChanging(false)}>
 							Cancel
