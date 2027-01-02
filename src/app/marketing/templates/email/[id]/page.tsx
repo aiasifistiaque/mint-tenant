@@ -41,7 +41,7 @@ const Open: FC<{ email: SavedEmail; brand: Brand; view: MarketingView }> = ({ em
 			},
 		};
 	}, [email._id, read, save]);
-	return <Designer initial={mailOf(email)} brand={brand} view={view} store={store} back={{ href: '/marketing/templates', label: 'All templates' }} />;
+	return <Designer of={email._id} initial={mailOf(email)} brand={brand} view={view} store={store} back={{ href: '/marketing/templates', label: 'All templates' }} />;
 };
 
 export default function EmailPage() {

@@ -12,11 +12,11 @@ const TAGS = /\{\{([^{}|<>]{1,80})(?:\|([^{}<>]{0,200}))?\}\}/g;
  * A design as a picture of itself: the real email, made smaller to fit. In a shadow root, so its styles and the panel's stay
  * apart without a frame for each of twenty-four cards. `tall`: cut off at that many px.
  */
-const EmailView: FC<{ doc: EmailDoc; brand: Brand; tall?: number; label?: string } & BoxProps> = ({ doc, brand, tall, label, ...props }) => {
+const EmailView: FC<{ doc: EmailDoc; brand: Brand; tall?: number; label?: string; /** A section, not a whole email: no footer under it. */ section?: boolean } & BoxProps> = ({ doc, brand, tall, label, section, ...props }) => {
 	const outer = useRef<HTMLDivElement>(null);
 	const host = useRef<HTMLDivElement>(null);
 	const [size, setSize] = useState({ scale: 0, height: 0 });
-	const html = useMemo(() => drawEmail(doc, brand, { sketch: true }).replace(TAGS, (_m, _key, otherwise) => otherwise || '…'), [doc, brand]);
+	const html = useMemo(() => drawEmail(doc, brand, { sketch: true, part: section }).replace(TAGS, (_m, _key, otherwise) => otherwise || '…'), [doc, brand, section]);
 	const width = (doc.settings.width || 600) + 24;
 	useLayoutEffect(() => {
 		const el = host.current;

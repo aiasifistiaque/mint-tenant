@@ -42,7 +42,7 @@ const Open: FC<{ campaign: CampaignDraft; brand: Brand; view: MarketingView }> =
 			},
 		};
 	}, [campaign._id, read, save]);
-	return <Designer initial={mailOf(campaign)} brand={brand} view={view} store={store} block={block} nameHint='Campaign name' back={{ href: `/marketing/campaigns/${campaign._id}?step=${block ? 3 : 1}`, label: 'Back to the campaign' }} />;
+	return <Designer of={campaign._id} initial={mailOf(campaign)} brand={brand} view={view} store={store} block={block} nameHint='Campaign name' back={{ href: `/marketing/campaigns/${campaign._id}?step=${block ? 3 : 1}`, label: 'Back to the campaign' }} />;
 };
 
 export default function CampaignEmailPage() {

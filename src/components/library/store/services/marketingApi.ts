@@ -2,14 +2,14 @@ import { SIDEBAR_TAGS } from './commerceApi';
 import mainApi from './mainApi';
 import { saveFile } from './bulkApi';
 import type { MailDomain } from './tenantApi';
-import type { Brand as EmailBrand, EmailDoc, Product as EmailProduct } from '@/app/marketing/_email/types';
+import type { Brand as EmailBrand, EmailDoc, Product as EmailProduct, Row as EmailRow } from '@/app/marketing/_email/types';
 
 /**
  * SMS and email marketing (backend docs/marketing/EMAIL_SMS.md): the widget's set-up, contacts, groups, campaigns, saved
  * messages and emails, the dashboard and the calendar. Backend: routes-tenant/marketing.router.ts at /p/:project/marketing.
  */
 
-const TAGS = ['marketing', 'marketing-contacts', 'marketing-groups', 'marketing-campaigns', 'marketing-templates', 'marketing-sources', 'marketing-emails', 'marketing-brand'] as const;
+const TAGS = ['marketing', 'marketing-contacts', 'marketing-groups', 'marketing-campaigns', 'marketing-templates', 'marketing-sources', 'marketing-emails', 'marketing-brand', 'marketing-sections'] as const;
 
 /* ----------------------------------------------------------- set-up */
 
@@ -247,6 +247,11 @@ export type EmailBrandView = { brand: EmailBrand; own: Partial<EmailBrand>; stan
 export type EmailCheck = { stop: boolean; code: string; text: string; block?: string };
 export type EmailPreview = { html: string; text: string; subject: string; preview: string; for: { _id: string; name: string; email: string } | null; bytes: number; checks: EmailCheck[] };
 type EmailParts = { doc: EmailDoc; subject: string; preview: string };
+export type ReadySection = { key: string; group: string; name: string; row: EmailRow };
+export type KeptSection = { _id: string; name: string; row: EmailRow; by: string; createdAt: string };
+/** An email as it was; `design` only when one is opened. */
+export type EmailVersion = { _id: string; subject: string; by: string; savedAt: string };
+export type PictureChange = { crop?: { x: number; y: number; width: number; height: number }; turn?: number; flip?: boolean };
 
 export const marketingApi = mainApi.enhanceEndpoints({ addTagTypes: [...TAGS] }).injectEndpoints({
 	endpoints: builder => ({
@@ -390,6 +395,16 @@ export const marketingApi = mainApi.enhanceEndpoints({ addTagTypes: [...TAGS] })
 		getEmailBrand: builder.query<EmailBrandView, void>({ query: () => 'marketing/email/brand', providesTags: ['marketing-brand', 'marketing'] as any }),
 		saveEmailBrand: builder.mutation<EmailBrandView, Partial<Record<keyof EmailBrand, any>>>({ query: body => ({ url: 'marketing/email/brand', method: 'PUT', body }), invalidatesTags: ['marketing-brand'] as any }),
 		previewMarketingEmail: builder.mutation<EmailPreview, EmailParts & { contact?: string }>({ query: body => ({ url: 'marketing/email/preview', method: 'POST', body }) }),
+		getEmailSections: builder.query<{ ready: ReadySection[]; mine: KeptSection[] }, 'en' | 'bn'>({ query: lang => `marketing/email/sections?lang=${lang}`, providesTags: ['marketing-sections', 'marketing-brand'] as any }),
+		keepEmailSection: builder.mutation<KeptSection, { name: string; row: EmailRow }>({ query: body => ({ url: 'marketing/email/sections', method: 'POST', body }), invalidatesTags: ['marketing-sections'] as any }),
+		nameEmailSection: builder.mutation<KeptSection, { id: string; name: string }>({ query: ({ id, name }) => ({ url: `marketing/email/sections/${id}`, method: 'PUT', body: { name } }), invalidatesTags: ['marketing-sections'] as any }),
+		deleteEmailSection: builder.mutation<{ ok: true }, string>({ query: id => ({ url: `marketing/email/sections/${id}`, method: 'DELETE' }), invalidatesTags: ['marketing-sections'] as any }),
+		// Kept as the work goes on, so always asked again.
+		getEmailVersions: builder.query<{ doc: EmailVersion[] }, string>({ query: of => `marketing/email/versions?of=${of}`, keepUnusedDataFor: 0 }),
+		getEmailVersion: builder.query<EmailVersion & { preview: string; design: EmailDoc }, string>({ query: id => `marketing/email/versions/${id}` }),
+		/** A file (`image` in a FormData), or the address of one that's online already: the copy an email uses. */
+		makeEmailPicture: builder.mutation<{ url: string; width: number; height: number; size: number }, FormData | ({ src: string } & PictureChange)>({ query: body => ({ url: 'marketing/email/pictures', method: 'POST', body }) }),
+		readEmailDesign: builder.mutation<{ design: EmailDoc; subject: string; preview: string }, { design: unknown; subject?: string; preview?: string }>({ query: body => ({ url: 'marketing/email/read', method: 'POST', body }) }),
 		testMarketingEmail: builder.mutation<{ ok: true; message: string }, EmailParts & { to: string; contact?: string }>({ query: body => ({ url: 'marketing/email/test', method: 'POST', body }) }),
 	}),
 });
@@ -458,4 +473,12 @@ export const {
 	useSaveEmailBrandMutation,
 	usePreviewMarketingEmailMutation,
 	useTestMarketingEmailMutation,
+	useGetEmailSectionsQuery,
+	useKeepEmailSectionMutation,
+	useNameEmailSectionMutation,
+	useDeleteEmailSectionMutation,
+	useGetEmailVersionsQuery,
+	useGetEmailVersionQuery,
+	useMakeEmailPictureMutation,
+	useReadEmailDesignMutation,
 } = marketingApi;

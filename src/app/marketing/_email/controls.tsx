@@ -9,6 +9,7 @@ import { failed } from '../_components/ui';
 import { COLUMNS } from './blocks';
 import { toneOf, type Look } from './draw';
 import type { Align, Layout } from './types';
+import { usePictures } from './pictures';
 import { tidyLink } from './words';
 
 /** The designer's small inputs (backend docs/marketing/EMAIL_SMS.md E9): a label above, the value under it. */
@@ -161,17 +162,20 @@ export const Size: FC<{ label: string; value?: number; usual: number; min: numbe
 
 /** A picture from the media library, or a new one. */
 export const PictureButton: FC<{ children: ReactNode; onPick: (url: string) => void; onPickMany?: (urls: string[]) => void; folder?: string; mark?: string; variant?: any }> = ({ children, onPick, onPickMany, folder = 'emails', mark, variant = 'outline' }) => {
-	const take = (got: any) => {
+	const { busy, forEmail } = usePictures();
+	const take = async (got: any) => {
 		const urls = (Array.isArray(got) ? got : [got]).filter((u): u is string => typeof u === 'string' && !!u);
 		const fine = urls.filter(u => /^https:\/\//i.test(u));
 		if (fine.length < urls.length) failed({ data: { message: 'A picture in an email needs an address that starts with https://.' } });
 		if (!fine.length) return;
-		if (onPickMany) onPickMany(fine);
-		else onPick(fine[0]);
+		// Its copy for email: the library's own format doesn't show in every mail app.
+		const ready = await Promise.all((onPickMany ? fine.slice(0, 18) : fine.slice(0, 1)).map(forEmail));
+		if (onPickMany) onPickMany(ready);
+		else onPick(ready[0]);
 	};
 	return (
 		<UploadModal type='edit' fileType='image' folder={folder} multiSelect={!!onPickMany} handleImage={take}>
-			<Button size='xs' px={3} variant={variant} {...(mark && { 'data-pick': mark })}>
+			<Button size='xs' px={3} variant={variant} loading={busy} loadingText='Getting it ready' {...(mark && { 'data-pick': mark })}>
 				<ImagePlus size={13} />
 				{children}
 			</Button>
@@ -189,8 +193,8 @@ export const LayoutPick: FC<{ value?: Layout; onPick: (l: Layout) => void; onDra
 				title={name}
 				aria-label={name}
 				aria-pressed={value === undefined ? undefined : value === layout}
-				w='52px'
-				h='34px'
+				w='46px'
+				h='32px'
 				p='5px'
 				gap='3px'
 				borderWidth='1px'

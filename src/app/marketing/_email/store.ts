@@ -1,4 +1,4 @@
-import { LAYOUTS, blocksOf, type Block, type BlockType, type Brand, type EmailDoc, type Layout, type Row } from './types';
+import { LAYOUTS, blocksOf, type Block, type BlockType, type Brand, type Column, type EmailDoc, type Layout, type Row } from './types';
 
 /** What the designer changes, and every change it can make (backend docs/marketing/EMAIL_SMS.md E9, ES-12): plain functions from one design to the next, with undo. */
 
@@ -88,6 +88,18 @@ export const newBlock = (type: BlockType, brand?: Brand): Block => {
 			return { id, type, items: [], columns: 2 };
 		case 'coupon':
 			return { id, type, code: '' };
+		case 'points':
+			return { id, type, items: [{ icon: '✅', title: '' }, { icon: '✅', title: '' }, { icon: '✅', title: '' }] };
+		case 'table':
+			return { id, type, head: true, ends: true, rows: [['', ''], ['', ''], ['', '']] };
+		case 'menu':
+			return { id, type, links: ['', '', ''].map(label => ({ label, ...(brand?.website && { href: brand.website }) })) };
+		case 'countdown': {
+			// A week on, at six in the evening where they are.
+			const until = new Date(Date.now() + 7 * 86_400_000);
+			until.setHours(18, 0, 0, 0);
+			return { id, type, until: until.toISOString() };
+		}
 		default:
 			return { id, type } as Block;
 	}
@@ -109,12 +121,14 @@ export const find = (doc: EmailDoc, id: string) => {
 
 const withRows = (doc: EmailDoc, rows: Row[]): EmailDoc => ({ ...doc, rows });
 const inColumn = (doc: EmailDoc, row: string, column: number, change: (blocks: Block[]) => Block[]) =>
-	withRows(doc, doc.rows.map(r => (r.id === row ? { ...r, columns: r.columns.map((c, i) => (i === column ? { blocks: change(c.blocks) } : c)) } : r)));
+	withRows(doc, doc.rows.map(r => (r.id === row ? { ...r, columns: r.columns.map((c, i) => (i === column ? { ...c, blocks: change(c.blocks) } : c)) } : r)));
 
 export const patchBlock = (doc: EmailDoc, id: string, patch: Record<string, any>): EmailDoc => {
 	const hit = find(doc, id);
 	return hit ? inColumn(doc, hit.row.id, hit.column, blocks => blocks.map(b => (b.id === id ? ({ ...b, ...patch } as Block) : b))) : doc;
 };
+export const patchColumn = (doc: EmailDoc, id: string, column: number, patch: Partial<Column>) =>
+	withRows(doc, doc.rows.map(r => (r.id === id ? { ...r, columns: r.columns.map((c, i) => (i === column ? { ...c, ...patch } : c)) } : r)));
 export const patchRow = (doc: EmailDoc, id: string, patch: Partial<Row>) => withRows(doc, doc.rows.map(r => (r.id === id ? { ...r, ...patch } : r)));
 
 export const insert = (doc: EmailDoc, block: Block, to: Target): EmailDoc =>
@@ -165,7 +179,10 @@ export const nudge = (doc: EmailDoc, id: string, by: -1 | 1): EmailDoc => {
 	return move(doc, id, { at: by < 0 ? r : r + 1 });
 };
 
-const copyOf = (b: Block): Block => ({ ...structuredClone(b), id: newId() });
+/** A row with ids of its own: from another email, a ready section, the clipboard. */
+export const freshRow = (row: Row): Row => ({ ...structuredClone(row), id: newId(), columns: row.columns.map(c => ({ ...structuredClone(c), blocks: c.blocks.map(copyOf) })) });
+export const insertRows = (doc: EmailDoc, rows: Row[], at: number) => withRows(doc, [...doc.rows.slice(0, at), ...rows, ...doc.rows.slice(at)]);
+export const copyOf = (b: Block): Block => ({ ...structuredClone(b), id: newId() });
 export const copyBlock = (doc: EmailDoc, id: string): { doc: EmailDoc; id: string } => {
 	const hit = find(doc, id);
 	if (!hit || hit.block.type === 'footer') return { doc, id };
@@ -176,14 +193,14 @@ export const copyRow = (doc: EmailDoc, id: string): { doc: EmailDoc; id: string 
 	const at = doc.rows.findIndex(r => r.id === id);
 	const row = doc.rows[at];
 	if (!row || row.columns.some(c => c.blocks.some(b => b.type === 'footer'))) return { doc, id };
-	const copy = { ...structuredClone(row), id: newId(), columns: row.columns.map(c => ({ blocks: c.blocks.map(copyOf) })) };
+	const copy = freshRow(row);
 	return { doc: withRows(doc, [...doc.rows.slice(0, at + 1), copy, ...doc.rows.slice(at + 1)]), id: copy.id };
 };
 
 /** Other columns; what was in a column that's gone moves to the last one left. */
 export const relayout = (doc: EmailDoc, id: string, layout: Layout) => {
 	const n = LAYOUTS[layout].length;
-	return withRows(doc, doc.rows.map(r => (r.id === id ? { ...r, layout, columns: Array.from({ length: n }, (_, i) => ({ blocks: i < n - 1 ? r.columns[i]?.blocks || [] : r.columns.slice(i).flatMap(c => c.blocks) })) } : r)));
+	return withRows(doc, doc.rows.map(r => (r.id === id ? { ...r, layout, widths: undefined, columns: Array.from({ length: n }, (_, i) => ({ ...r.columns[i], blocks: i < n - 1 ? r.columns[i]?.blocks || [] : r.columns.slice(i).flatMap(c => c.blocks) })) } : r)));
 };
 
 /** Where a block goes when it's clicked, not dragged: behind what's selected; the logo on top, the footer last. */
@@ -205,7 +222,7 @@ export const placeFor = (doc: EmailDoc, type: BlockType | 'columns', s: Selectio
 export const hasFooter = (doc: EmailDoc) => blocksOf(doc).some(b => b.type === 'footer');
 
 /** A design to start from, with ids of its own. */
-export const freshCopy = (doc: EmailDoc): EmailDoc => ({ ...structuredClone(doc), rows: doc.rows.map(r => ({ ...structuredClone(r), id: newId(), columns: r.columns.map(c => ({ blocks: c.blocks.map(copyOf) })) })) });
+export const freshCopy = (doc: EmailDoc): EmailDoc => ({ ...structuredClone(doc), rows: doc.rows.map(freshRow) });
 export const blankDoc = (): EmailDoc => ({ version: 1, settings: {}, rows: [newRow([newBlock('header')]), newRow([newBlock('heading'), newBlock('text')]), newRow([newBlock('footer')])] });
 
 /** Quick email (E8): the words, dressed by the brand. */

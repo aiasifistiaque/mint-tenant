@@ -12,6 +12,8 @@ import { useGetMarketingContactsQuery, usePreviewMarketingEmailMutation, useTest
 import type { EmailCheck, EmailPreview } from '@/components/library/store/services/marketingApi';
 import { errorText } from '../_lib/format';
 import { LinkButton, Note, label } from '../_components/ui';
+import { Toggle } from './controls';
+import { darkened } from './dark';
 import type { Mail } from './store';
 
 /** The email as one of the contacts gets it, what's in the way of sending it, and a test to yourself (backend docs/marketing/EMAIL_SMS.md E9, E10). */
@@ -38,6 +40,7 @@ const Preview: FC<{ open: boolean; onClose: () => void; mail: Mail; tested: bool
 	const [ask, asking] = usePreviewMarketingEmailMutation();
 	const [test, testing] = useTestMarketingEmailMutation();
 	const [as, setAs] = useState<'computer' | 'phone' | 'text'>('computer');
+	const [dark, setDark] = useState(false);
 	const [contact, setContact] = useState('');
 	const [shown, setShown] = useState<EmailPreview | null>(null);
 	const [typed, setTyped] = useState<string | null>(null);
@@ -87,6 +90,7 @@ const Preview: FC<{ open: boolean; onClose: () => void; mail: Mail; tested: bool
 									]}
 								/>
 							</SegmentGroup.Root>
+							{as !== 'text' && <Toggle label='Dark mode' checked={dark} onChange={setDark} />}
 							{withEmail.length > 0 && (
 								<Flex align='center' gap={2}>
 									<Text fontSize='12px' color='fg.muted' whiteSpace='nowrap'>
@@ -118,9 +122,14 @@ const Preview: FC<{ open: boolean; onClose: () => void; mail: Mail; tested: bool
 									{shown.text}
 								</Text>
 							) : (
-								<iframe title='The email' srcDoc={shown.html} sandbox='' style={{ display: 'block', border: 0, height: 460, width: as === 'phone' ? 375 : '100%', maxWidth: '100%', margin: '0 auto', background: '#fff' }} />
+								<iframe title='The email' srcDoc={dark ? darkened(shown.html) : shown.html} sandbox='' style={{ display: 'block', border: 0, height: 460, width: as === 'phone' ? 375 : '100%', maxWidth: '100%', margin: '0 auto', background: dark ? '#111' : '#fff' }} />
 							)}
 						</Box>
+						{dark && as !== 'text' && (
+							<Text fontSize='12px' color='fg.muted' mt={2} lineHeight='1.5'>
+								Mail apps each do this their own way, and many leave your email as it is. This is the strongest of them.
+							</Text>
+						)}
 					</Box>
 					<Flex direction='column' gap={5} w={{ base: 'full', md: '270px' }} flexShrink={0}>
 						<Box>
